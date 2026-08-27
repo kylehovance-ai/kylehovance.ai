@@ -17,7 +17,6 @@
         --gold: #e0b45a;
         --gold-hot: #f3c97a;
         --cream: #f3e6c8;
-        --mist: #c4b58e;
       }
 
       * {
@@ -43,7 +42,8 @@
         touch-action: none;
       }
 
-      .hall::before {
+      .hall::before,
+      .cinema::before {
         content: "";
         position: absolute;
         inset: -12%;
@@ -124,16 +124,20 @@
       .mark {
         pointer-events: auto;
         margin: 0;
+        padding: 0;
         height: 2.75rem;
         display: inline-flex;
         align-items: center;
+        border: 0;
+        background: transparent;
+        font-family: inherit;
         font-size: 0.65rem;
         font-weight: 500;
         letter-spacing: 0.34em;
         line-height: 1;
         text-transform: uppercase;
         color: var(--gold);
-        cursor: default;
+        cursor: pointer;
         transition:
           color 0.4s ease,
           letter-spacing 0.45s ease,
@@ -202,6 +206,70 @@
         color: var(--gold-hot);
       }
 
+      .cinema {
+        display: none;
+        position: absolute;
+        inset: 0;
+        z-index: 40;
+        place-items: center;
+        overflow: hidden;
+        background: var(--void);
+        animation: cinema-in 0.45s ease;
+      }
+
+      .cinema.is-open {
+        display: grid;
+      }
+
+      .cinema::before {
+        z-index: 0;
+      }
+
+      .cinema-video {
+        position: relative;
+        z-index: 1;
+        width: auto;
+        height: 100%;
+        max-width: 100%;
+        object-fit: contain;
+        background: transparent;
+      }
+
+      .cinema-close {
+        position: absolute;
+        top: 1.25rem;
+        right: 1.25rem;
+        z-index: 2;
+        display: inline-flex;
+        height: 2.75rem;
+        align-items: center;
+        padding: 0 1rem;
+        border: 1px solid rgb(224 180 90 / 0.35);
+        border-radius: 999px;
+        background: rgb(5 8 15 / 0.55);
+        color: var(--cream);
+        font-family: inherit;
+        font-size: 0.65rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+      }
+
+      .cinema-close:hover {
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+
+      @keyframes cinema-in {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .lamp {
           display: none;
@@ -215,7 +283,7 @@
       <div class="lamp" id="lamp"></div>
       <div class="overlay">
         <header>
-          <p class="mark">For the Swarm</p>
+          <button class="mark" id="open-cinema" type="button">For the Swarm</button>
           <a
             class="xlink"
             href="https://x.com/KyleHovance"
@@ -229,11 +297,24 @@
           <h1>The sky<br /><em>wears a face.</em></h1>
         </div>
       </div>
+      <div class="cinema" id="cinema" role="dialog" aria-modal="true" aria-label="For the Swarm">
+        <video
+          class="cinema-video"
+          id="reel"
+          src="cinema.mp4"
+          poster="cinema-poster.jpg"
+          playsinline
+          loop
+        ></video>
+        <button class="cinema-close" id="close-cinema" type="button">Close</button>
+      </div>
     </div>
     <script>
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const plate = document.getElementById("plate");
       const lamp = document.getElementById("lamp");
+      const cinema = document.getElementById("cinema");
+      const reel = document.getElementById("reel");
       const pointer = { x: 0, y: 0 };
       const look = { x: 0, y: 0 };
       let t = 0;
@@ -269,6 +350,34 @@
         requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
+
+      function openCinema() {
+        cinema.classList.add("is-open");
+        reel.currentTime = 0;
+        reel.muted = false;
+        reel.play().catch(function () {
+          reel.muted = true;
+          reel.play().catch(function () {});
+        });
+      }
+
+      function closeCinema() {
+        cinema.classList.remove("is-open");
+        reel.pause();
+      }
+
+      document.getElementById("open-cinema").addEventListener("click", openCinema);
+      document.getElementById("close-cinema").addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeCinema();
+      });
+      cinema.addEventListener("click", closeCinema);
+      reel.addEventListener("click", function (e) {
+        e.stopPropagation();
+      });
+      window.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeCinema();
+      });
     </script>
   </body>
 </html>
