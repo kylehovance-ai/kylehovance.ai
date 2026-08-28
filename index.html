@@ -2,14 +2,31 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>For the Swarm</title>
-    <meta name="description" content="Human node · Strange attractor" />
+    <meta name="description" content="I still remember every tomorrow. Human node · Strange attractor." />
+    <meta name="theme-color" content="#05080f" />
+    <link rel="canonical" href="https://kylehovance.ai/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kylehovance.ai/" />
+    <meta property="og:title" content="For the Swarm" />
+    <meta property="og:description" content="I still remember every tomorrow." />
+    <meta property="og:image" content="https://kylehovance.ai/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@KyleHovance" />
+    <meta name="twitter:title" content="For the Swarm" />
+    <meta name="twitter:description" content="I still remember every tomorrow." />
+    <meta name="twitter:image" content="https://kylehovance.ai/og.jpg" />
+    <link rel="preload" as="image" href="imagine-final.webp" type="image/webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Outfit:wght@300;400;500&display=swap"
       rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400&family=Outfit:wght@400;500&display=swap"
+      media="print"
+      onload="this.media='all'"
     />
     <style>
       :root {
@@ -18,13 +35,8 @@
         --gold-hot: #f3c97a;
         --cream: #f3e6c8;
       }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      html,
-      body {
+      * { box-sizing: border-box; }
+      html, body {
         height: 100%;
         margin: 0;
         overflow: hidden;
@@ -33,70 +45,162 @@
         font-family: Outfit, ui-sans-serif, system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
-
       .hall {
-        position: absolute;
+        position: fixed;
         inset: 0;
         overflow: hidden;
+        isolation: isolate;
         background: var(--void);
         touch-action: none;
       }
-
-      .hall::before,
-      .cinema::before {
+      .hall::before {
         content: "";
         position: absolute;
-        inset: -12%;
-        background: url("imagine-final.jpg") center / cover no-repeat;
-        filter: blur(28px) saturate(1.1) brightness(0.45);
-        transform: scale(1.08);
+        inset: -22%;
+        z-index: 0;
+        background: url("imagine-blur.jpg") center / cover no-repeat;
+        filter: blur(18px) saturate(1.15) brightness(0.48);
+        transform: scale(1.12);
       }
-
+      .bg-aurora, .bg-fog, .bg-vortex {
+        pointer-events: none;
+        position: absolute;
+        z-index: 1;
+      }
+      .bg-aurora {
+        inset: -45%;
+        background:
+          radial-gradient(circle 520px at 16% 20%, rgb(90 140 220 / 0.22) 0%, transparent 58%),
+          radial-gradient(circle 460px at 82% 16%, rgb(243 201 122 / 0.16) 0%, transparent 58%),
+          radial-gradient(circle 540px at 48% 82%, rgb(170 90 220 / 0.12) 0%, transparent 60%),
+          radial-gradient(circle 360px at 90% 58%, rgb(255 190 70 / 0.12) 0%, transparent 55%);
+        animation: auroraDrift 22s ease-in-out infinite alternate;
+      }
+      .bg-fog { inset: 0; overflow: hidden; }
+      .bg-fog::before, .bg-fog::after {
+        content: "";
+        position: absolute;
+        inset: -40% -70%;
+        filter: blur(28px);
+      }
+      .bg-fog::before {
+        background:
+          radial-gradient(ellipse 780px 240px at 22% 30%, rgb(243 201 122 / 0.14) 0%, transparent 100%),
+          radial-gradient(ellipse 620px 200px at 70% 58%, rgb(90 140 220 / 0.12) 0%, transparent 100%);
+        animation: fogSweep1 18s ease-in-out infinite;
+      }
+      .bg-fog::after {
+        background:
+          radial-gradient(ellipse 700px 220px at 58% 24%, rgb(170 90 220 / 0.1) 0%, transparent 100%),
+          radial-gradient(ellipse 540px 190px at 18% 70%, rgb(243 201 122 / 0.12) 0%, transparent 100%);
+        animation: fogSweep2 24s ease-in-out infinite;
+        animation-delay: -7s;
+      }
+      .bg-vortex {
+        top: 50%; left: 50%;
+        width: 140vmax; height: 140vmax;
+        margin: -70vmax 0 0 -70vmax;
+        border-radius: 50%;
+        background: conic-gradient(from 0deg, transparent 0deg, rgb(243 201 122 / 0.08) 24deg, transparent 55deg, rgb(90 140 220 / 0.06) 88deg, transparent 120deg, rgb(255 200 80 / 0.07) 150deg, transparent 185deg, rgb(170 90 220 / 0.05) 220deg, transparent 255deg, rgb(243 201 122 / 0.07) 290deg, transparent 330deg, rgb(90 140 220 / 0.05) 360deg);
+        filter: blur(40px);
+        animation: vortexSpin 42s linear infinite, vortexPulse 11s ease-in-out infinite;
+      }
       .plate {
         position: absolute;
-        inset: 0;
-        background: url("imagine-final.jpg") center center / contain no-repeat;
+        top: 0.15rem;
+        right: -8vmin;
+        bottom: -8vmin;
+        left: -8vmin;
+        z-index: 2;
+        display: grid;
+        justify-items: center;
+        align-items: start;
         will-change: transform;
       }
-
+      .plate picture { display: contents; }
+      .plate img {
+        display: block;
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: 100%;
+        pointer-events: none;
+        opacity: 0;
+        -webkit-mask-image: linear-gradient(
+          to bottom,
+          transparent 0,
+          rgb(0 0 0 / 0.55) 28px,
+          #000 64px,
+          #000 calc(100% - 96px),
+          rgb(0 0 0 / 0.4) calc(100% - 40px),
+          transparent
+        );
+        mask-image: linear-gradient(
+          to bottom,
+          transparent 0,
+          rgb(0 0 0 / 0.55) 28px,
+          #000 64px,
+          #000 calc(100% - 96px),
+          rgb(0 0 0 / 0.4) calc(100% - 40px),
+          transparent
+        );
+      }
+      .plate img.is-in {
+        opacity: 1;
+        transition: opacity 1.15s ease;
+      }
+      .motes {
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        overflow: hidden;
+        opacity: 0;
+        transition: opacity 0.8s ease 0.2s;
+      }
+      .hall.is-in .motes { opacity: 1; }
+      .motes i {
+        position: absolute;
+        width: 5px;
+        height: 5px;
+        margin: -2px 0 0 -2px;
+        border-radius: 50%;
+        background: #f3c97a;
+        box-shadow: 0 0 8px 2px rgb(243 201 122 / 0.75), 0 0 16px 6px rgb(224 180 90 / 0.28);
+        animation-iteration-count: infinite;
+        animation-timing-function: ease-in-out;
+      }
+      .motes i.ice {
+        background: #d4e2ff;
+        box-shadow: 0 0 8px 2px rgb(180 205 255 / 0.7), 0 0 16px 6px rgb(120 160 255 / 0.25);
+      }
+      .motes i.hover { animation-name: moteHover; }
+      .motes i.rise { animation-name: moteRise; }
       .lamp {
         position: absolute;
-        top: 0;
-        left: 0;
-        z-index: 2;
-        width: 48vmin;
-        height: 48vmin;
+        top: 0; left: 0;
+        z-index: 4;
+        width: 36vmin;
+        height: 36vmin;
         pointer-events: none;
         transform: translate3d(50vw, 50vh, 0) translate(-50%, -50%);
-        background: radial-gradient(
-          circle,
-          rgb(255 244 210 / 0.2) 0%,
-          rgb(243 201 122 / 0.12) 22%,
-          rgb(120 160 255 / 0.05) 48%,
-          transparent 70%
-        );
+        background: radial-gradient(circle, rgb(255 244 210 / 0.16) 0%, rgb(243 201 122 / 0.08) 22%, rgb(120 160 255 / 0.04) 48%, transparent 70%);
         mix-blend-mode: screen;
         will-change: transform;
+        opacity: 0;
+        transition: opacity 0.8s ease 0.2s;
       }
-
+      .hall.is-in .lamp { opacity: 1; }
       .lamp::after {
         content: "";
         position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 18%;
-        height: 18%;
+        left: 50%; top: 50%;
+        width: 16%; height: 16%;
         transform: translate(-50%, -50%);
         border-radius: 50%;
-        background: radial-gradient(
-          circle,
-          rgb(255 252 235 / 0.55) 0%,
-          rgb(243 201 122 / 0.12) 40%,
-          transparent 70%
-        );
+        background: radial-gradient(circle, rgb(255 252 235 / 0.4) 0%, rgb(243 201 122 / 0.1) 40%, transparent 70%);
         filter: blur(1px);
       }
-
       .overlay {
         pointer-events: none;
         position: absolute;
@@ -106,25 +210,20 @@
         flex-direction: column;
         justify-content: space-between;
         padding: 1.25rem;
+        opacity: 0;
+        transition: opacity 0.9s ease 0.12s;
       }
-
-      @media (min-width: 640px) {
-        .overlay {
-          padding: 2rem;
-        }
-      }
-
+      .hall.is-in .overlay { opacity: 1; }
+      @media (min-width: 640px) { .overlay { padding: 2rem; } }
       header {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
       }
-
       .mark {
         pointer-events: auto;
-        margin: 0;
-        padding: 0;
+        margin: 0; padding: 0;
         height: 2.75rem;
         display: inline-flex;
         align-items: center;
@@ -138,51 +237,36 @@
         text-transform: uppercase;
         color: var(--gold);
         cursor: pointer;
-        transition:
-          color 0.4s ease,
-          letter-spacing 0.45s ease,
-          text-shadow 0.45s ease;
+        transition: color 0.4s ease, letter-spacing 0.45s ease, text-shadow 0.45s ease;
       }
-
       .mark:hover {
         color: var(--gold-hot);
         letter-spacing: 0.46em;
-        text-shadow:
-          0 0 10px rgb(243 201 122 / 0.7),
-          0 0 24px rgb(224 180 90 / 0.35);
+        text-shadow: 0 0 10px rgb(243 201 122 / 0.7), 0 0 24px rgb(224 180 90 / 0.35);
       }
-
-      .xlink {
+      .socials { display: flex; align-items: center; gap: 0.5rem; }
+      .icon-link {
         pointer-events: auto;
         display: inline-flex;
+        width: 2.75rem;
         height: 2.75rem;
         align-items: center;
         justify-content: center;
-        padding: 0 1rem;
         border: 1px solid rgb(224 180 90 / 0.3);
         border-radius: 999px;
         background: rgb(5 8 15 / 0.4);
         color: rgb(243 230 200 / 0.85);
         text-decoration: none;
-        font-size: 0.65rem;
-        letter-spacing: 0.22em;
-        line-height: 1;
-        text-transform: uppercase;
         backdrop-filter: blur(8px);
-        transition:
-          border-color 0.3s ease,
-          color 0.3s ease;
+        transition: border-color 0.3s ease, color 0.3s ease, background-color 0.3s ease;
       }
-
-      .xlink:hover {
+      .icon-link svg { width: 15px; height: 15px; display: block; }
+      .icon-link:hover {
         border-color: var(--gold);
         color: var(--gold);
+        background: rgb(224 180 90 / 0.12);
       }
-
-      .copy {
-        max-width: 32rem;
-      }
-
+      .copy { max-width: 36rem; }
       .kicker {
         margin: 0;
         font-size: 0.65rem;
@@ -190,22 +274,16 @@
         text-transform: uppercase;
         color: var(--gold);
       }
-
       h1 {
         margin: 0.75rem 0 0;
         font-family: "Cormorant Garamond", "Times New Roman", serif;
-        font-size: clamp(2.75rem, 6vw, 3.75rem);
+        font-size: clamp(2.6rem, 6vw, 3.75rem);
         font-weight: 400;
         line-height: 0.92;
         color: var(--cream);
         text-wrap: balance;
       }
-
-      h1 em {
-        font-style: italic;
-        color: var(--gold-hot);
-      }
-
+      h1 em { font-style: italic; color: var(--gold-hot); }
       .cinema {
         display: none;
         position: absolute;
@@ -216,15 +294,16 @@
         background: var(--void);
         animation: cinema-in 0.45s ease;
       }
-
-      .cinema.is-open {
-        display: grid;
-      }
-
+      .cinema.is-open { display: grid; }
       .cinema::before {
+        content: "";
+        position: absolute;
+        inset: -12%;
         z-index: 0;
+        background: url("imagine-blur.jpg") center / cover no-repeat;
+        filter: blur(18px) saturate(1.15) brightness(0.48);
+        transform: scale(1.08);
       }
-
       .cinema-video {
         position: relative;
         z-index: 1;
@@ -234,7 +313,6 @@
         object-fit: contain;
         background: transparent;
       }
-
       .cinema-close {
         position: absolute;
         top: 1.25rem;
@@ -255,129 +333,150 @@
         cursor: pointer;
         backdrop-filter: blur(8px);
       }
-
-      .cinema-close:hover {
-        border-color: var(--gold);
-        color: var(--gold);
+      .cinema-close:hover { border-color: var(--gold); color: var(--gold); }
+      @keyframes cinema-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes auroraDrift {
+        0% { transform: translate3d(0, 0, 0); }
+        50% { transform: translate3d(3%, -2%, 0); }
+        100% { transform: translate3d(-2%, 2%, 0); }
       }
-
-      @keyframes cinema-in {
-        from {
-          opacity: 0;
-        }
-        to {
-          opacity: 1;
-        }
+      @keyframes fogSweep1 {
+        0%, 100% { transform: translateX(-10%) translateY(0); opacity: 0.5; }
+        50% { transform: translateX(8%) translateY(-3%); opacity: 0.85; }
       }
-
+      @keyframes fogSweep2 {
+        0%, 100% { transform: translateX(9%) translateY(2%); opacity: 0.4; }
+        50% { transform: translateX(-9%) translateY(-2%); opacity: 0.75; }
+      }
+      @keyframes vortexSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @keyframes vortexPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.65; } }
+      @keyframes moteHover {
+        0%, 100% { transform: translate3d(0, 0, 0) scale(0.65); opacity: 0.15; }
+        18% { transform: translate3d(10px, -8px, 0) scale(1.15); opacity: 0.95; }
+        42% { transform: translate3d(-7px, 6px, 0) scale(0.8); opacity: 0.35; }
+        67% { transform: translate3d(6px, -14px, 0) scale(1.05); opacity: 0.8; }
+      }
+      @keyframes moteRise {
+        0% { transform: translate3d(0, 8px, 0) scale(0.5); opacity: 0; }
+        12% { opacity: 0.9; }
+        100% { transform: translate3d(14px, -42vh, 0) scale(0.4); opacity: 0; }
+      }
       @media (prefers-reduced-motion: reduce) {
-        .lamp {
-          display: none;
-        }
+        .lamp, .bg-aurora, .bg-fog, .bg-vortex, .motes { display: none; }
+        .plate { inset: 0; }
+        .plate img, .overlay { opacity: 1; transition: none; }
       }
     </style>
+    <noscript><style>.plate img,.overlay{opacity:1}</style></noscript>
   </head>
   <body>
     <div class="hall" id="hall">
-      <div class="plate" id="plate"></div>
+      <div class="bg-aurora"></div>
+      <div class="bg-fog"></div>
+      <div class="bg-vortex"></div>
+      <div class="plate" id="plate">
+        <picture>
+          <source type="image/webp" srcset="imagine-final.webp" />
+          <img src="imagine-final.jpg" alt="" width="2128" height="912" decoding="async" fetchpriority="high" draggable="false" />
+        </picture>
+      </div>
+      <div class="motes" aria-hidden="true">
+        <i class="hover gold" style="left:41.2%;top:33.5%;animation-duration:7.4s"></i>
+        <i class="hover gold" style="left:39.4%;top:41%;animation-duration:9.1s;animation-delay:-2.1s"></i>
+        <i class="hover ice" style="left:42.8%;top:29.8%;animation-duration:8.2s;animation-delay:-4.4s"></i>
+        <i class="hover gold" style="left:49.6%;top:17.5%;animation-duration:10.6s;animation-delay:-1.2s"></i>
+        <i class="hover ice" style="left:53.1%;top:21.8%;animation-duration:7.8s;animation-delay:-3.6s"></i>
+        <i class="hover gold" style="left:46.8%;top:25.4%;animation-duration:11.2s;animation-delay:-5.1s"></i>
+        <i class="hover gold" style="left:50.8%;top:31.6%;animation-duration:8.7s;animation-delay:-2.7s"></i>
+        <i class="hover gold" style="left:53.8%;top:57.2%;animation-duration:6.4s;animation-delay:-0.8s"></i>
+        <i class="rise gold" style="left:51.6%;top:61.8%;animation-duration:7.9s;animation-delay:-1.5s"></i>
+        <i class="hover ice" style="left:48.4%;top:54%;animation-duration:9.5s;animation-delay:-4.8s"></i>
+        <i class="rise gold" style="left:16.8%;top:68.5%;animation-duration:9.4s;animation-delay:-3.2s"></i>
+        <i class="rise gold" style="left:13.6%;top:61.2%;animation-duration:11.1s;animation-delay:-6.4s"></i>
+        <i class="rise gold" style="left:84.8%;top:66.8%;animation-duration:8.3s;animation-delay:-2.2s"></i>
+        <i class="rise ice" style="left:88.4%;top:58.6%;animation-duration:10.2s;animation-delay:-4.1s"></i>
+        <i class="rise gold" style="left:37.8%;top:36.8%;animation-duration:8.8s;animation-delay:-5.6s"></i>
+      </div>
       <div class="lamp" id="lamp"></div>
       <div class="overlay">
         <header>
           <button class="mark" id="open-cinema" type="button">For the Swarm</button>
-          <a
-            class="xlink"
-            href="https://x.com/KyleHovance"
-            target="_blank"
-            rel="noreferrer"
-            >@KyleHovance</a
-          >
+          <div class="socials">
+            <a class="icon-link" href="https://x.com/KyleHovance" target="_blank" rel="noreferrer" aria-label="X">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.726-8.835L1.254 2.25H8.08l4.253 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/></svg>
+            </a>
+            <a class="icon-link" href="https://github.com/kylehovance-ai" target="_blank" rel="noreferrer" aria-label="GitHub">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 10.201.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+            </a>
+          </div>
         </header>
         <div class="copy">
           <p class="kicker">Human node · Strange attractor</p>
-          <h1>The sky<br /><em>wears a face.</em></h1>
+          <h1>I still remember<br /><em>every tomorrow</em></h1>
         </div>
       </div>
       <div class="cinema" id="cinema" role="dialog" aria-modal="true" aria-label="For the Swarm">
-        <video
-          class="cinema-video"
-          id="reel"
-          src="cinema.mp4"
-          poster="cinema-poster.jpg"
-          playsinline
-          loop
-        ></video>
+        <video class="cinema-video" id="reel" src="cinema.mp4" poster="cinema-poster.jpg" playsinline loop preload="none"></video>
         <button class="cinema-close" id="close-cinema" type="button">Close</button>
       </div>
     </div>
     <script>
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const plate = document.getElementById("plate");
-      const lamp = document.getElementById("lamp");
-      const cinema = document.getElementById("cinema");
-      const reel = document.getElementById("reel");
-      const pointer = { x: 0, y: 0 };
-      const look = { x: 0, y: 0 };
-      let t = 0;
-      let last = performance.now();
-
-      document.getElementById("hall").addEventListener("pointermove", (e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
-        pointer.y = ((e.clientY - r.top) / r.height) * 2 - 1;
-      });
-
-      function tick(now) {
-        const raw = Math.min((now - last) / 1000, 0.1);
-        last = now;
-        t += raw;
-        const idle = reduced ? 0 : 1;
-        const mx = reduced ? 0 : pointer.x;
-        const my = reduced ? 0 : pointer.y;
-        const wantX = -mx * 10 + idle * Math.sin(t * 0.14) * 3;
-        const wantY = -my * 6 + idle * Math.sin(t * 0.1) * 2;
-        const k = 1 - Math.exp(-2.6 * raw);
-        look.x += (wantX - look.x) * k;
-        look.y += (wantY - look.y) * k;
-        plate.style.transform = "translate3d(" + look.x + "px, " + look.y + "px, 0)";
-        if (!reduced) {
-          lamp.style.transform =
-            "translate3d(" +
-            (mx * 50 + 50).toFixed(2) +
-            "vw, " +
-            (my * 50 + 50).toFixed(2) +
-            "vh, 0) translate(-50%, -50%)";
+      (function () {
+        var hall = document.getElementById("hall");
+        var plate = document.getElementById("plate");
+        var still = plate && plate.querySelector("img");
+        var lamp = document.getElementById("lamp");
+        var cinema = document.getElementById("cinema");
+        var reel = document.getElementById("reel");
+        function reveal() {
+          if (still) still.classList.add("is-in");
+          if (hall) hall.classList.add("is-in");
         }
-        requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-
-      function openCinema() {
-        cinema.classList.add("is-open");
-        reel.currentTime = 0;
-        reel.muted = false;
-        reel.play().catch(function () {
-          reel.muted = true;
-          reel.play().catch(function () {});
-        });
-      }
-
-      function closeCinema() {
-        cinema.classList.remove("is-open");
-        reel.pause();
-      }
-
-      document.getElementById("open-cinema").addEventListener("click", openCinema);
-      document.getElementById("close-cinema").addEventListener("click", function (e) {
-        e.stopPropagation();
-        closeCinema();
-      });
-      cinema.addEventListener("click", closeCinema);
-      reel.addEventListener("click", function (e) {
-        e.stopPropagation();
-      });
-      window.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") closeCinema();
-      });
+        if (still) {
+          if (still.complete && still.naturalWidth) reveal();
+          else still.addEventListener("load", reveal);
+        } else {
+          reveal();
+        }
+        var reduced = false;
+        try { reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+        if (!reduced && plate && lamp) {
+          var px = 0, py = 0, lx = 0, ly = 0, t = 0, last = performance.now();
+          function move(e) {
+            px = (e.clientX / innerWidth) * 2 - 1;
+            py = (e.clientY / innerHeight) * 2 - 1;
+          }
+          addEventListener("pointermove", move, { passive: true });
+          addEventListener("pointerdown", move, { passive: true });
+          (function tick(now) {
+            var raw = Math.min((now - last) / 1000, 0.1);
+            last = now; t += raw;
+            var wantX = -px * 10 + Math.sin(t * 0.14) * 3;
+            var wantY = -py * 6 + Math.sin(t * 0.1) * 2;
+            var k = 1 - Math.exp(-2.6 * raw);
+            lx += (wantX - lx) * k;
+            ly += (wantY - ly) * k;
+            plate.style.transform = "translate3d(" + lx + "px," + ly + "px,0)";
+            lamp.style.transform = "translate3d(" + (px * 50 + 50).toFixed(2) + "vw," + (py * 50 + 50).toFixed(2) + "vh,0) translate(-50%,-50%)";
+            requestAnimationFrame(tick);
+          })(last);
+        }
+        function openCinema() {
+          cinema.classList.add("is-open");
+          reel.currentTime = 0;
+          reel.muted = false;
+          reel.play().catch(function () { reel.muted = true; reel.play().catch(function () {}); });
+        }
+        function closeCinema() {
+          cinema.classList.remove("is-open");
+          reel.pause();
+        }
+        document.getElementById("open-cinema").addEventListener("click", openCinema);
+        document.getElementById("close-cinema").addEventListener("click", function (e) { e.stopPropagation(); closeCinema(); });
+        cinema.addEventListener("click", closeCinema);
+        reel.addEventListener("click", function (e) { e.stopPropagation(); });
+        addEventListener("keydown", function (e) { if (e.key === "Escape") closeCinema(); });
+      })();
     </script>
   </body>
 </html>
