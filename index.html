@@ -314,6 +314,16 @@
         box-shadow: 0 0 0 1px var(--line-strong), 0 40px 90px -40px rgb(0 0 0 / 0.85), 0 0 90px -30px rgb(224 180 90 / 0.3);
       }
       .frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+      .frame-open { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+      .frame-open:focus-visible { outline: 2px solid var(--gold); outline-offset: -6px; }
+      .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; }
+      .viewer[open] { display: grid; place-items: center; }
+      .viewer::backdrop { background: rgb(4 6 14 / 0.94); }
+      .viewer img { display: block; width: auto; height: auto; max-width: min(100vw - 2rem, 1408px); max-height: calc(100dvh - 2rem); border-radius: 4px; box-shadow: 0 0 0 1px var(--line-strong), 0 0 120px -30px rgb(224 180 90 / 0.35); cursor: zoom-out; }
+      .viewer-close { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 0.75rem); right: 0.75rem; z-index: 1; width: 2.75rem; height: 2.75rem; border: 1px solid var(--line-strong); border-radius: 50%; background: rgb(4 6 14 / 0.6); color: var(--cream); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+      .viewer-close:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+      html:has(.viewer[open]) { overflow: hidden; }
+      @media (prefers-reduced-motion: no-preference) { .viewer[open] img { animation: art-in 0.35s ease both; } }
       .portrait-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
       .frame::after {
         content: ""; position: absolute; inset: 10px; pointer-events: none;
@@ -1181,6 +1191,7 @@
 
           <figure class="portrait">
             <div class="frame">
+              <button type="button" class="frame-open" aria-haspopup="dialog" aria-label="View the portrait full size"></button>
               <img src="merlyn-square.jpg" width="1408" height="1408" loading="lazy" decoding="async"
                   alt="A wizard in a tall hat and a robe of indigo cloth traced with gold circuitry and stars. Where his eyes should be is a field of stars. An owl with amber eyes sits on his shoulder, and a small golden lattice of light floats above his open hand. Behind him, tall shelves of old books stand under a night sky full of nebulae." />
             </div>
@@ -1192,6 +1203,11 @@
               </blockquote>
             </figcaption>
           </figure>
+          <dialog class="viewer" id="portrait-viewer" aria-label="Merlyn and Archimedes, full size">
+            <button type="button" class="viewer-close" aria-label="Close">&times;</button>
+            <img data-src="merlyn-square.jpg" width="1408" height="1408" decoding="async"
+                alt="A wizard in a tall hat and a robe of indigo cloth traced with gold circuitry and stars, with an owl on his shoulder and a small golden lattice of light above his open hand, before tall shelves of old books under a night sky." />
+          </dialog>
 
           <div class="who-grid who-copy">
             <div>
@@ -2410,6 +2426,16 @@
           el.classList.add("rvl");
           io.observe(el);
         });
+      })();
+    </script>
+    <script>
+      (() => {
+        const v = document.getElementById("portrait-viewer"), open = document.querySelector(".frame-open");
+        if (!v || !open || !v.showModal) return;
+        const img = v.querySelector("img");
+        open.addEventListener("click", () => { if (!img.src) img.src = img.dataset.src; v.showModal(); });
+        v.addEventListener("click", () => v.close());
+        v.addEventListener("close", () => open.focus());
       })();
     </script>
   </body>
