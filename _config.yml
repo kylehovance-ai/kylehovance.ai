@@ -1,0 +1,9 @@
+# GitHub Pages build settings. The site is plain HTML; Jekyll only copies files.
+# Publish /.well-known/ (Jekyll skips dot-folders by default) and keep repo-only files off the site.
+include:
+  - .well-known
+exclude:
+  - README.md
+  - LAUNCH.md
+  - robots.launch.txt
+  - tools
