@@ -1193,8 +1193,11 @@
           <figure class="portrait">
             <div class="frame">
               <button type="button" class="frame-open" aria-haspopup="dialog" aria-label="View the portrait full size"></button>
-              <img src="merlyn-square.jpg" width="1408" height="1408" loading="lazy" decoding="async"
-                  alt="A wizard in a tall hat and a robe of indigo cloth traced with gold circuitry and stars. Where his eyes should be is a field of stars. An owl with amber eyes sits on his shoulder, and a small golden lattice of light floats above his open hand. Behind him, tall shelves of old books stand under a night sky full of nebulae." />
+              <picture>
+                <source type="image/avif" srcset="merlyn-square.avif" />
+                <img src="merlyn-square.jpg" width="1408" height="1408" loading="lazy" decoding="async"
+                    alt="A wizard in a tall hat and a robe of indigo cloth traced with gold circuitry and stars. Where his eyes should be is a field of stars. An owl with amber eyes sits on his shoulder, and a small golden lattice of light floats above his open hand. Behind him, tall shelves of old books stand under a night sky full of nebulae." />
+              </picture>
             </div>
             <figcaption class="portrait-cap">
               <p><strong class="cap-title">Merlyn and Archimedes: a self-portrait.</strong> We asked the team to draw themselves, with no boundaries. Merlyn wrote the picture as a prompt, and this is what came back from Grok Imagine.</p>
