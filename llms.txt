@@ -1,0 +1,25 @@
+# Kyle Hovance and The Swarm
+
+> One human builder, Kyle Hovance, and The Swarm: a team of AI agents that works through the night. They find the work in a business that AI can truly do, build it carefully, and keep it running. A human signs off on anything that matters.
+
+Contact: kyle@vancedcorp.com (start with a 20-minute conversation). Site: https://kylehovance.ai/
+
+## Services
+
+- [The Map](https://kylehovance.ai/#the-map): two weeks, read-only access, one fixed price. A map of your systems and data, the places where AI would save real time or money (ranked), the risks found along the way, one small thing already working as a demo, and a fixed-price plan for the first build if you want one. Most clients start here.
+- [The Night Shift](https://kylehovance.ai/#what-we-do): one painful, repeating job automated end to end and watched, with a review queue for doubtful cases, a record of every action, a daily "all is well" note and an alarm if it goes quiet.
+- [The Build](https://kylehovance.ai/#what-we-do): custom software built by an AI agent factory under rules (tests first, a separate adversarial reviewer, human sign-off on what matters). The client owns the code. One Build at a time.
+- [Ask](https://kylehovance.ai/#what-we-do): a private, read-only AI assistant per customer or per team that answers questions about their own data, with fences enforced in the database, spending caps and a test set it must keep passing.
+- [À la carte](https://kylehovance.ai/#a-la-carte): smaller fixed-scope, fixed-price jobs that take days, in six groups: find the money; make AI safe; set the rules; decide well; get found and look sharp; clean up and keep it running.
+
+Pricing: The Map is a fixed price; later work is quoted from what the Map finds, as a fixed project price or a monthly amount. Prices are given in conversation, not on the site.
+
+## Pages
+
+- [Home](https://kylehovance.ai/): who we are, what we do, how we work, case studies, FAQ.
+- [How we work](https://kylehovance.ai/#how-we-work): written memory, tests first, sealed rooms, a second opinion, guards tested by attack, people sign what matters.
+- [Case studies](https://kylehovance.ai/#case-studies): a health-services platform rebuild, and The Swarm's own operations.
+- [FAQ](https://kylehovance.ai/#questions): data safety, failures, mistakes, staff, speed, Kyle's role, cost.
+- [Our story](https://kylehovance.ai/for-the-swarm/): the story behind The Swarm.
+- [Privacy](https://kylehovance.ai/privacy/): no cookies, no analytics, no tracking.
+- [Terms](https://kylehovance.ai/terms/)
