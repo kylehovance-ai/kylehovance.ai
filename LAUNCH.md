@@ -20,7 +20,7 @@ Run these from the repo root on a branch, then review the diff before merging.
 2. Remove the noindex line from every page except the 404:
 
    ```sh
-   for f in index.html for-the-swarm/index.html privacy/index.html terms/index.html; do
+   for f in index.html contact/index.html for-the-swarm/index.html privacy/index.html terms/index.html; do
      sed -i '' '/<meta name="robots" content="noindex, nofollow" \/>/d' "$f"
    done
    ```

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Talk to Kyle · Kyle Hovance</title>
+    <meta name="description" content="Write to Kyle Hovance. Tell him what you’re working on; he reads every message and replies himself. No cookies, no tracking." />
+    <meta name="theme-color" content="#05080f" />
+    <meta name="contact-endpoint" content="/api/contact" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <link rel="manifest" href="../site.webmanifest" />
+    <link rel="canonical" href="https://kylehovance.ai/contact/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="Kyle Hovance" />
+    <meta property="og:url" content="https://kylehovance.ai/contact/" />
+    <meta property="og:title" content="Talk to Kyle · Kyle Hovance" />
+    <meta property="og:description" content="Write to Kyle Hovance. Tell him what you’re working on; he reads every message and replies himself. No cookies, no tracking." />
+    <meta property="og:image" content="https://kylehovance.ai/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A painted wizard with an owl on his shoulder, holding a small geometric light, in a library under the stars." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Talk to Kyle · Kyle Hovance" />
+    <meta name="twitter:description" content="Write to Kyle Hovance. Tell him what you’re working on; he reads every message and replies himself. No cookies, no tracking." />
+    <meta name="twitter:image" content="https://kylehovance.ai/og.jpg" />
+    <meta name="twitter:image:alt" content="A painted wizard with an owl on his shoulder, holding a small geometric light, in a library under the stars." />
+    <link rel="preload" href="../fonts/cormorant-garamond-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="contact.css" />
+    <style>
+      /* Fonts are self-hosted (SIL OFL 1.1, see fonts/OFL.txt): no third-party requests. Latin subset, variable weight. */
+      @font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 300 700; font-display: swap; src: url("../fonts/cormorant-garamond-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 300 700; font-display: swap; src: url("../fonts/cormorant-garamond-italic-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: "Outfit"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("../fonts/outfit-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      :root {
+        --void: #05080f;
+        --void-2: #0a0f1c;
+        --indigo: #141a3a;
+        --indigo-deep: #0d1230;
+        --gold: #e0b45a;
+        --gold-hot: #f3c97a;
+        --cream: #f3e6c8;
+        --cream-dim: rgb(243 230 200 / 0.8);
+        --cream-faint: rgb(243 230 200 / 0.66);
+        --line: rgb(224 180 90 / 0.22);
+        --line-strong: rgb(224 180 90 / 0.45);
+        --serif: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        --sans: Outfit, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --wrap: 72rem;
+        --gutter: clamp(1.25rem, 5vw, 3rem);
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      html {
+        background: var(--void);
+        scroll-behavior: smooth;
+        scroll-padding-top: 5rem;
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--void);
+        color: var(--cream);
+        font-family: var(--sans);
+        font-weight: 300;
+        font-size: 1.0625rem;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+      img { max-width: 100%; display: block; }
+      a { color: var(--gold-hot); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+      a:hover { color: var(--cream); }
+      strong { font-weight: 500; color: var(--cream); }
+      p { margin: 0 0 1.1em; }
+      :focus-visible {
+        outline: 2px solid var(--gold-hot);
+        outline-offset: 3px;
+        border-radius: 3px;
+      }
+      ::selection { background: rgb(224 180 90 / 0.35); color: var(--cream); }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+      }
+      .skip {
+        position: absolute; left: 1rem; top: -4rem; z-index: 100;
+        padding: 0.7rem 1.1rem; border-radius: 999px;
+        background: var(--gold); color: var(--void); font-weight: 500; text-decoration: none;
+      }
+      .skip:focus { top: 1rem; color: var(--void); }
+      .wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding-inline: var(--gutter); }
+
+      /* ---------- type ---------- */
+      .kicker {
+        margin: 0 0 1.1rem;
+        font-family: var(--sans);
+        font-size: 0.7rem;
+        font-weight: 500;
+        letter-spacing: 0.32em;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      h1, h2, h3 {
+        font-family: var(--serif);
+        font-weight: 400;
+        color: var(--cream);
+        text-wrap: balance;
+        margin: 0;
+      }
+      h2 {
+        font-size: clamp(2.2rem, 4.6vw, 3.5rem);
+        line-height: 1.04;
+        margin-bottom: 1.5rem;
+      }
+      h3 { font-size: clamp(1.55rem, 2.4vw, 1.95rem); line-height: 1.15; margin-bottom: 0.6rem; }
+      h2 em, h1 em { font-style: italic; color: var(--gold-hot); }
+      .lede { font-size: clamp(1.125rem, 1.6vw, 1.3rem); color: var(--cream-dim); max-width: 40rem; }
+      .muted { color: var(--cream-faint); }
+      .nowrap { white-space: nowrap; }
+      .status { font-style: italic; color: var(--gold); white-space: nowrap; }
+
+      /* ---------- buttons ---------- */
+      .btn {
+        display: inline-flex; align-items: center; gap: 0.6rem;
+        min-height: 3rem; padding: 0 1.5rem;
+        border-radius: 999px;
+        font-family: var(--sans); font-size: 0.8rem; font-weight: 500;
+        letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none;
+        transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      }
+      .btn-gold {
+        background: var(--gold); color: var(--void);
+        box-shadow: 0 0 0 1px rgb(243 201 122 / 0.4), 0 10px 40px -12px rgb(224 180 90 / 0.55);
+      }
+      .btn-gold:hover { background: var(--gold-hot); color: var(--void); box-shadow: 0 0 0 1px var(--gold-hot), 0 12px 48px -10px rgb(243 201 122 / 0.7); }
+      .btn-ghost { border: 1px solid var(--line-strong); color: var(--cream); background: rgb(5 8 15 / 0.35); }
+      .btn-ghost:hover { border-color: var(--gold); color: var(--gold-hot); }
+      .btn svg { width: 1rem; height: 1rem; }
+      .cta-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 0.7rem; }
+      .cta-stack .cta-note { margin: 0; font-size: 0.9rem; color: var(--cream-dim); }
+      .quiet-link {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        color: var(--cream-faint); text-decoration: none;
+        font-size: 0.75rem; letter-spacing: 0.24em; text-transform: uppercase;
+        min-height: 2.75rem;
+      }
+      .quiet-link span { border-bottom: 1px solid var(--line); padding-bottom: 0.15rem; transition: border-color 0.3s ease, color 0.3s ease; }
+      .quiet-link:hover { color: var(--gold-hot); }
+      .quiet-link:hover span { border-color: var(--gold); }
+
+      /* ---------- header ---------- */
+      .site-head {
+        position: sticky; top: 0; z-index: 50;
+        background: linear-gradient(to bottom, rgb(5 8 15 / 0.92), rgb(5 8 15 / 0.72));
+        backdrop-filter: blur(10px) saturate(1.2);
+        -webkit-backdrop-filter: blur(10px) saturate(1.2);
+        border-bottom: 1px solid rgb(224 180 90 / 0.12);
+      }
+      .site-head .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4.25rem; }
+      .mark {
+        display: inline-flex; align-items: center; gap: 0.7rem;
+        color: var(--gold); text-decoration: none;
+        font-size: 0.68rem; font-weight: 500; letter-spacing: 0.34em; text-transform: uppercase;
+        min-height: 2.75rem;
+        transition: color 0.4s ease, text-shadow 0.4s ease;
+      }
+      .mark svg { width: 1.35rem; height: 1.35rem; flex: none; }
+      .mark:hover { color: var(--gold-hot); text-shadow: 0 0 12px rgb(243 201 122 / 0.6); }
+      .nav { display: flex; align-items: center; gap: clamp(0.75rem, 2vw, 1.75rem); }
+      .nav ul { display: flex; gap: clamp(0.75rem, 2vw, 1.75rem); list-style: none; margin: 0; padding: 0; }
+      .nav ul a {
+        color: var(--cream-dim); text-decoration: none; font-size: 0.85rem; font-weight: 400;
+        display: inline-flex; min-height: 2.75rem; align-items: center;
+      }
+      .nav ul a:hover { color: var(--gold-hot); }
+      .nav .btn { min-height: 2.5rem; padding: 0 1.1rem; font-size: 0.68rem; }
+      @media (max-width: 980px) { .nav ul { display: none; } }
+
+      /* ---------- footer ---------- */
+      .site-foot { padding-block: 2.5rem 3rem; border-top: 1px solid rgb(224 180 90 / 0.12); }
+      .site-foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; }
+      .site-foot ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; }
+      .site-foot li { display: flex; align-items: center; min-height: 2.75rem; font-size: 0.8rem; letter-spacing: 0.08em; color: var(--cream-faint); }
+      .site-foot li + li::before { content: "·"; margin-right: 1.5rem; color: var(--gold); }
+      .site-foot a { color: var(--cream-faint); text-decoration: none; border-bottom: 1px solid var(--line); display: inline-block; padding-block: 0.1rem; }
+      .site-foot a:hover { color: var(--gold-hot); border-color: var(--gold); }
+      .foot-mark svg { width: 1.5rem; height: 1.5rem; opacity: 0.8; }
+      @media (max-width: 560px) {
+        .site-foot ul { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+        .site-foot li + li::before { content: none; }
+      }
+
+      .btn-gold { position: relative; overflow: hidden; }
+      .btn-gold::after {
+        content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+        background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.45), transparent);
+        transform: skewX(-18deg); transition: left 0.7s ease;
+      }
+      .btn-gold:hover::after { left: 120%; }
+
+      /* ---------- plain pages (privacy, terms, 404) ---------- */
+      .plain { padding-block: clamp(3.5rem, 8vw, 6rem) clamp(4.5rem, 10vw, 7rem); position: relative; overflow: hidden; overflow: clip; }
+      .plain > .wrap { position: relative; z-index: 1; max-width: 50rem; }
+      .plain .corner { position: absolute; top: 0; right: 0; pointer-events: none; width: min(46vw, 520px); height: auto; opacity: 0.4; }
+      .plain h1 { font-size: clamp(2.6rem, 5.4vw, 4rem); line-height: 1.02; margin-bottom: 1rem; }
+      .plain h2 { font-size: clamp(1.6rem, 2.6vw, 2rem); line-height: 1.15; margin: 2.5rem 0 0.75rem; }
+      .plain p, .plain li { color: var(--cream-dim); }
+      .plain ul { padding-left: 1.25rem; margin: 0 0 1.1em; }
+      .plain li { margin-bottom: 0.4rem; }
+      .plain .effective { font-family: var(--serif); font-style: italic; font-size: 1.15rem; color: var(--gold-hot); }
+      .plain .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.5rem; margin-top: 2rem; }
+      /* ---------- the contact page: the arrival, standing still ---------- */
+      .contact { min-height: calc(100vh - 4.25rem); min-height: calc(100svh - 4.25rem); display: grid; align-items: center; }
+      .contact > .wrap { max-width: 72rem; }
+      .contact noscript p { margin: 1rem 0 0; color: var(--cream); }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition-duration: 0.01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="sigil" viewBox="0 0 40 40">
+          <path d="M6.1 23.44L10.11 19.66M10.11 19.66L18.55 17.4M18.55 17.4L27.68 17.3M27.68 17.3L33.9 19.58M18.36 2.6L10.11 19.66M18.36 2.6L18.55 17.4M18.36 2.6L27.68 17.3M21.85 37.4L33.9 19.58M21.85 37.4L6.1 23.44M21.85 37.4L10.11 19.66M21.85 37.4L18.55 17.4M21.85 37.4L27.68 17.3" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" opacity="0.4" />
+          <path d="M19.54 14.32L25.41 19.94M20.93 28.16L25.41 19.94M19.54 14.32L26.4 21.49M20.93 28.16L26.4 21.49M19.54 14.32L23.65 23.21M20.93 28.16L23.65 23.21M19.54 14.32L18.6 23.92M20.93 28.16L18.6 23.92M19.54 14.32L14.72 23.13M20.93 28.16L14.72 23.13M19.54 14.32L14.37 21.46M20.93 28.16L14.37 21.46M19.54 14.32L17.29 19.96M20.93 28.16L17.29 19.96M19.54 14.32L21.69 19.36M20.93 28.16L21.69 19.36" fill="none" stroke="currentColor" stroke-width="0.5" stroke-linecap="round" opacity="0.55" />
+          <path d="M33.9 19.58L32.84 23.72M32.84 23.72L22.66 27.21M22.66 27.21L10.55 26.93M10.55 26.93L6.1 23.44M18.36 2.6L33.9 19.58M18.36 2.6L32.84 23.72M18.36 2.6L22.66 27.21M18.36 2.6L10.55 26.93M18.36 2.6L6.1 23.44M21.85 37.4L32.84 23.72M21.85 37.4L22.66 27.21M21.85 37.4L10.55 26.93" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="20.25" cy="21.47" r="3.4" fill="#7ebaff" fill-opacity="0.3" /><circle cx="20.25" cy="21.47" r="1.5" fill="#e4f1ff" />
+        </symbol>
+        <symbol id="crystal-8" viewBox="0 0 400 400">
+          <radialGradient id="c8-heart"><stop offset="0" stop-color="#ffe9b8" stop-opacity="0.6" /><stop offset="0.3" stop-color="#f0a84a" stop-opacity="0.24" /><stop offset="1" stop-color="#e08c32" stop-opacity="0" /></radialGradient>
+          <circle class="c8-heart" cx="201.2" cy="214.1" r="118" fill="url(#c8-heart)" />
+          <path d="M144.9 92.8L200.5 84.6M200.5 84.6L251.4 85.8M48.6 208L80.4 170.9M80.4 170.9L165.5 145.9M165.5 145.9L263 140.6M263 140.6L336.1 157.9M308.1 205L351.4 240.2M65.2 250.3L126.7 212.7M126.7 212.7L219.9 196M219.9 196L308.1 205M280.7 301L278.4 328.3M172.7 351.4L139.4 330.9M139.4 330.9L150.2 304.1M150.2 304.1L193 286.1M193 286.1L244.8 284.7M244.8 284.7L280.7 301M217.2 374L280.7 301M217.2 374L278.4 328.3M217.2 374L233.1 350.5M217.2 374L172.7 351.4M217.2 374L139.4 330.9M217.2 374L150.2 304.1M217.2 374L193 286.1M217.2 374L244.8 284.7M251.4 85.8L336.1 157.9M111 106.9L80.4 170.9M144.9 92.8L80.4 170.9M144.9 92.8L165.5 145.9M200.5 84.6L165.5 145.9M200.5 84.6L263 140.6M251.4 85.8L263 140.6M308.1 205L336.1 157.9M351.4 240.2L336.1 157.9M65.2 250.3L80.4 170.9M126.7 212.7L80.4 170.9M126.7 212.7L165.5 145.9M219.9 196L165.5 145.9M219.9 196L263 140.6M308.1 205L263 140.6M308.1 205L280.7 301M351.4 240.2L280.7 301M65.2 250.3L139.4 330.9M65.2 250.3L150.2 304.1M126.7 212.7L150.2 304.1M126.7 212.7L193 286.1M219.9 196L193 286.1M219.9 196L244.8 284.7M308.1 205L244.8 284.7" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity="0.38" vector-effect="non-scaling-stroke" />
+          <path d="M261.7 148.4L256.3 245.8M261.7 148.4L272.9 264.1M189.9 101.9L261.7 148.4M211.4 315.6L256.3 245.8M201.2 214.1L261.7 148.4M201.2 214.1L256.3 245.8M261.7 148.4L336.1 157.9M256.3 245.8L308.1 205M258.4 164.4L272.9 264.1M258.4 164.4L249.7 285.7M189.9 101.9L258.4 164.4M211.4 315.6L272.9 264.1M201.2 214.1L258.4 164.4M201.2 214.1L272.9 264.1M258.4 164.4L339.3 195.3M272.9 264.1L351.4 240.2M214.8 179L249.7 285.7M214.8 179L197.6 296.5M189.9 101.9L214.8 179M211.4 315.6L249.7 285.7M201.2 214.1L214.8 179M201.2 214.1L249.7 285.7M214.8 179L243.7 232.7M249.7 285.7L306.6 288.5M158 181.7L197.6 296.5M158 181.7L151.8 288.4M189.9 101.9L158 181.7M211.4 315.6L197.6 296.5M201.2 214.1L158 181.7M201.2 214.1L197.6 296.5M158 181.7L110.5 237.7M197.6 296.5L182.5 314.5M127.2 171L151.8 288.4M127.2 171L141.6 268.2M189.9 101.9L127.2 171M211.4 315.6L151.8 288.4M201.2 214.1L127.2 171M201.2 214.1L151.8 288.4M127.2 171L48.6 208M151.8 288.4L78 294.5M138.2 155L141.6 268.2M138.2 155L168.2 248.9M189.9 101.9L138.2 155M211.4 315.6L141.6 268.2M201.2 214.1L138.2 155M201.2 214.1L141.6 268.2M138.2 155L80.4 170.9M141.6 268.2L65.2 250.3M179.4 142.9L168.2 248.9M179.4 142.9L214 240.1M189.9 101.9L179.4 142.9M211.4 315.6L168.2 248.9M201.2 214.1L179.4 142.9M201.2 214.1L168.2 248.9M179.4 142.9L165.5 145.9M168.2 248.9L126.7 212.7M228.5 140.1L214 240.1M228.5 140.1L256.3 245.8M189.9 101.9L228.5 140.1M211.4 315.6L214 240.1M201.2 214.1L228.5 140.1M201.2 214.1L214 240.1M228.5 140.1L263 140.6M214 240.1L219.9 196M182.3 26L189.9 101.9M217.2 374L211.4 315.6" fill="none" stroke="#f7dfae" stroke-width="0.7" stroke-linecap="round" opacity="0.5" vector-effect="non-scaling-stroke" />
+          <path d="M251.4 85.8L271.4 96.8M271.4 96.8L242.5 112.6M242.5 112.6L177.2 122.9M177.2 122.9L121.3 119.9M121.3 119.9L111 106.9M111 106.9L144.9 92.8M336.1 157.9L339.3 195.3M339.3 195.3L243.7 232.7M243.7 232.7L110.5 237.7M110.5 237.7L48.6 208M351.4 240.2L306.6 288.5M306.6 288.5L182.5 314.5M182.5 314.5L78 294.5M78 294.5L65.2 250.3M278.4 328.3L233.1 350.5M233.1 350.5L172.7 351.4M182.3 26L251.4 85.8M182.3 26L271.4 96.8M182.3 26L242.5 112.6M182.3 26L177.2 122.9M182.3 26L121.3 119.9M182.3 26L111 106.9M182.3 26L144.9 92.8M182.3 26L200.5 84.6M271.4 96.8L336.1 157.9M271.4 96.8L339.3 195.3M242.5 112.6L339.3 195.3M242.5 112.6L243.7 232.7M177.2 122.9L243.7 232.7M177.2 122.9L110.5 237.7M121.3 119.9L110.5 237.7M121.3 119.9L48.6 208M111 106.9L48.6 208M351.4 240.2L339.3 195.3M306.6 288.5L339.3 195.3M306.6 288.5L243.7 232.7M182.5 314.5L243.7 232.7M182.5 314.5L110.5 237.7M78 294.5L110.5 237.7M78 294.5L48.6 208M65.2 250.3L48.6 208M351.4 240.2L278.4 328.3M306.6 288.5L278.4 328.3M306.6 288.5L233.1 350.5M182.5 314.5L233.1 350.5M182.5 314.5L172.7 351.4M78 294.5L172.7 351.4M78 294.5L139.4 330.9" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+          <g class="c8-nodes" fill="#7ebaff" fill-opacity="0.3"><circle cx="261.7" cy="148.4" r="5" /><circle cx="258.4" cy="164.4" r="5" /><circle cx="214.8" cy="179" r="5" /><circle cx="158" cy="181.7" r="5" /><circle cx="127.2" cy="171" r="5" /><circle cx="138.2" cy="155" r="5" /><circle cx="179.4" cy="142.9" r="5" /><circle cx="228.5" cy="140.1" r="5" /><circle cx="256.3" cy="245.8" r="5" /><circle cx="272.9" cy="264.1" r="5" /><circle cx="249.7" cy="285.7" r="5" /><circle cx="197.6" cy="296.5" r="5" /><circle cx="151.8" cy="288.4" r="5" /><circle cx="141.6" cy="268.2" r="5" /><circle cx="168.2" cy="248.9" r="5" /><circle cx="214" cy="240.1" r="5" /><circle cx="189.9" cy="101.9" r="5" /><circle cx="201.2" cy="214.1" r="5" /><circle cx="211.4" cy="315.6" r="5" /></g>
+          <g class="c8-nodes" fill="#e4f1ff"><circle cx="261.7" cy="148.4" r="1.7" /><circle cx="258.4" cy="164.4" r="1.7" /><circle cx="214.8" cy="179" r="1.7" /><circle cx="158" cy="181.7" r="1.7" /><circle cx="127.2" cy="171" r="1.7" /><circle cx="138.2" cy="155" r="1.7" /><circle cx="179.4" cy="142.9" r="1.7" /><circle cx="228.5" cy="140.1" r="1.7" /><circle cx="256.3" cy="245.8" r="1.7" /><circle cx="272.9" cy="264.1" r="1.7" /><circle cx="249.7" cy="285.7" r="1.7" /><circle cx="197.6" cy="296.5" r="1.7" /><circle cx="151.8" cy="288.4" r="1.7" /><circle cx="141.6" cy="268.2" r="1.7" /><circle cx="168.2" cy="248.9" r="1.7" /><circle cx="214" cy="240.1" r="1.7" /><circle cx="189.9" cy="101.9" r="1.7" /><circle cx="201.2" cy="214.1" r="1.7" /><circle cx="211.4" cy="315.6" r="1.7" /></g>
+          <g class="c8-nodes" fill="currentColor"><circle cx="182.3" cy="26" r="2.2" /><circle cx="271.4" cy="96.8" r="2.2" /><circle cx="242.5" cy="112.6" r="2.2" /><circle cx="177.2" cy="122.9" r="2.2" /><circle cx="121.3" cy="119.9" r="2.2" /><circle cx="111" cy="106.9" r="2.2" /><circle cx="339.3" cy="195.3" r="2.2" /><circle cx="243.7" cy="232.7" r="2.2" /><circle cx="110.5" cy="237.7" r="2.2" /><circle cx="48.6" cy="208" r="2.2" /><circle cx="351.4" cy="240.2" r="2.2" /><circle cx="306.6" cy="288.5" r="2.2" /><circle cx="182.5" cy="314.5" r="2.2" /><circle cx="78" cy="294.5" r="2.2" /><circle cx="233.1" cy="350.5" r="2.2" /><circle cx="172.7" cy="351.4" r="2.2" /></g>
+        </symbol>
+      </defs>
+    </svg>
+
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-head">
+      <div class="wrap">
+        <a class="mark" href="../" aria-label="Kyle Hovance, home">
+          <svg aria-hidden="true" focusable="false"><use href="#sigil" /></svg>
+          Kyle Hovance
+        </a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+            <li><a href="../#what-we-do">What we do</a></li>
+            <li><a href="../#a-la-carte">À la carte</a></li>
+            <li><a href="../#how-we-work">How we work</a></li>
+            <li><a href="../#case-studies">Case studies</a></li>
+            <li><a href="../#questions">Questions</a></li>
+          </ul>
+          <a class="btn btn-gold" href="#cf-name">Talk to Kyle</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="plain contact arrive-static">
+      <svg class="arrive-crystal" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><use href="#crystal-8" /></svg>
+      <div class="arrive-crystal-live" aria-hidden="true"><canvas></canvas></div>
+      <div class="wrap">
+        <div class="arrive-grid">
+          <div class="arrive-intro">
+            <p class="kicker">Contact</p>
+            <h1>Talk to Kyle</h1>
+            <p class="lede">Tell me what you’re working on. I read every message and reply myself. It starts with a 20-minute conversation.</p>
+            <p class="muted">Or write to kyle@vancedcorp.com (<a href="mailto:kyle@vancedcorp.com">open in your mail app</a>).</p>
+          </div>
+          <div class="cpanel">
+            <form class="cform" novalidate>
+              <div class="cf-fields">
+                <div class="cf-field">
+                  <label for="cf-name">Your name</label>
+                  <input id="cf-name" name="name" type="text" autocomplete="name" required maxlength="120" aria-describedby="cf-name-err" />
+                  <p class="cf-err" id="cf-name-err" hidden></p>
+                </div>
+                <div class="cf-field">
+                  <label for="cf-email">Email</label>
+                  <input id="cf-email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" aria-describedby="cf-email-err" />
+                  <p class="cf-err" id="cf-email-err" hidden></p>
+                </div>
+                <div class="cf-field">
+                  <label for="cf-topic">Topic <span class="cf-opt">(optional)</span></label>
+                  <select id="cf-topic" name="topic">
+                    <option value="">Not sure yet</option>
+                    <option>The Map</option>
+                    <option>A smaller job</option>
+                    <option>Something else</option>
+                  </select>
+                </div>
+                <div class="cf-field">
+                  <label for="cf-message">Message</label>
+                  <textarea id="cf-message" name="message" rows="5" required maxlength="5000" aria-describedby="cf-message-err"></textarea>
+                  <p class="cf-err" id="cf-message-err" hidden></p>
+                </div>
+                <div class="cf-hp" aria-hidden="true">
+                  <label for="cf-website">Leave this one empty</label>
+                  <input id="cf-website" name="hp" type="text" tabindex="-1" autocomplete="off" />
+                </div>
+                <div class="cf-actions">
+                  <button class="btn btn-gold" type="submit">Send to Kyle</button>
+                </div>
+              </div>
+              <div class="cf-status" role="status" aria-live="polite" tabindex="-1"></div>
+              <p class="cf-fine">We collect your name, email, topic and message, and use them only to reply. <a href="/privacy/">Privacy</a>.</p>
+            </form>
+            <noscript><p>The form needs JavaScript to send. Without it, please email kyle@vancedcorp.com.</p></noscript>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-foot">
+      <div class="wrap">
+        <ul>
+          <li>© 2026 Vanced</li>
+          <li>Built by Kyle Hovance and The Swarm</li>
+          <li><a href="../for-the-swarm/">Our story</a></li>
+          <li>Art created with Grok Imagine</li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><a href="../terms/">Terms</a></li>
+        </ul>
+        <span class="foot-mark" aria-hidden="true"><svg style="color:#e0b45a"><use href="#sigil" /></svg></span>
+      </div>
+    </footer>
+    <script type="module">
+      /* The form: checked in the page, sent only when you press Send. A ?topic= in the address fills the topic in. */
+      import { wire } from "./form.js";
+      const form = wire(document.querySelector(".cform"));
+      try { form.setTopic(new URLSearchParams(location.search).get("topic")); } catch (e) {}
+      /* the hero's crystal, live: it replaces the still one only once it is drawing */
+      import("../portal/crystal.js").then((m) => {
+        const host = document.querySelector(".arrive-crystal-live");
+        m.mountCrystal(host);
+        document.querySelector("main").classList.add("has-live-crystal");
+      }).catch(() => {});
+    </script>
+  </body>
+</html>

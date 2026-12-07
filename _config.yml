@@ -7,3 +7,4 @@ exclude:
   - LAUNCH.md
   - robots.launch.txt
   - tools
+  - vendor/README.md
