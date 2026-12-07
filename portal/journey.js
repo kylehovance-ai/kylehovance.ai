@@ -70,7 +70,7 @@ void main() {
   #endif
   vA = a * clamp(size / 1.6, 0.0, 1.0);
   gl_PointSize = clamp(size, 1.6, 120.0);
-  vC = mix(vec3(1.0, 0.86, 0.6), vec3(0.62, 0.8, 1.0), aD.y);
+  vC = mix(vec3(0.95, 0.79, 0.48), vec3(0.47, 0.72, 1.0), aD.y); /* the hero crystal's gold and its lattice blue */
   gl_Position = projectionMatrix * mv;
 }`;
 const POINT_FS = `
@@ -274,10 +274,11 @@ export function createJourney(THREE, o) {
       }
       prev = ring;
     }
-    tun.mesh(lineMat(0xe8be68, 0.075, 150, 0.35), ride);
+    tun.mesh(lineMat(0xe8be68, 0.035, 150, 0.35), ride);
     points(np, nd, pointMat(150), ride);
 
-    /* the track under the spark: two rails and their ties, with light running forward along them */
+    /* the track under the spark: two rails and their ties, with light running forward along them.
+       Lines are fine and in the hero crystal's colours (shell #e8be68, struts #f7dfae), so the ride and the landing match (Kyle, S144). */
     const track = lineSet();
     let a0 = null, b0 = null;
     for (let s = 2, i = 0; s <= L; s += 2, i++) {
@@ -286,7 +287,7 @@ export function createJourney(THREE, o) {
       if (i % 2 === 0) track.seg(a1, b1, s, 0.6);
       a0 = a1; b0 = b1;
     }
-    track.mesh(lineMat(0xf3c97a, 0.06, 130, 0.7), ride);
+    track.mesh(lineMat(0xe8be68, 0.028, 130, 0.7), ride);
   }
 
   /* glimpses of the story, hanging in the dark outside the rings: the owl first, then the wizard */
@@ -354,9 +355,9 @@ export function createJourney(THREE, o) {
     for (let k = 0; k < 8; k++) { const v = V[hs + k]; v.set(v.x, -v.z * 0.225, v.z * 0.974); }
     loop(halo, hs, 0.8);
     const cm = (color, w) => { const m = lineMat(color, w, 1e5, 0); m.uniforms.uA = uCA; return m; };
-    lat.mesh(cm(0xbcd6ff, 0.008), spinA);
-    shell.mesh(cm(0xe8be68, 0.018), spinA);
-    halo.mesh(cm(0xe8be68, 0.014), spinB);
+    lat.mesh(cm(0xf7dfae, 0.006), spinA);
+    shell.mesh(cm(0xe8be68, 0.012), spinA);
+    halo.mesh(cm(0xe8be68, 0.01), spinB);
     const np = [], nd = [];
     for (let i = 0; i < V.length; i++) {
       if (i >= nLat) continue;
