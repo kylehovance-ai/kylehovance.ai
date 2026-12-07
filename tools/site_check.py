@@ -9,12 +9,17 @@ Checks, for every HTML page in the repo:
   - no third-party requests for page resources (scripts, styles, fonts, images, media) and no tracking code;
   - every JSON-LD block parses;
   - pre-launch/launch consistency (tools/prelaunch_check.py).
+And for every script and stylesheet file the site serves:
+  - no tracking code; our own files mention no outside address, store nothing in the browser, and every file
+    they import or point to exists (this covers the portal and the contact form);
+  - every file in /vendor/ matches its checksum in vendor/README.md.
 And for the site: sitemap.xml lists every indexable page and only real pages, the manifest's icons exist,
 and /.well-known/security.txt has a future Expires.
 
 [[KYLE: ...]] placeholders are listed as warnings, not failures.
 Usage: python3 tools/site_check.py [site_root]   (exit 1 on any failure)
 """
+import hashlib
 import json
 import re
 import sys
@@ -30,6 +35,10 @@ import prelaunch_check  # noqa: E402
 SITE = "https://kylehovance.ai"
 NOT_IN_SITEMAP = {"404.html"}
 TRACKERS = re.compile(r"googletagmanager|google-analytics|gtag\(|fbq\(|plausible|umami|segment\.com|hotjar|clarity\.ms|matomo|posthog|mixpanel|googleapis|gstatic", re.I)
+STORAGE = re.compile(r"document\.cookie|localStorage|sessionStorage|indexedDB|sendBeacon", re.I)
+JS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']""")
+JS_HERE = re.compile(r"""\bhere\(\s*["']([^"']+)["']""")
+OUTSIDE = re.compile(r"""https?://[^\s"')`]+""")
 CSS_URL = re.compile(r"url\(\s*['\"]?([^'\")]+)['\"]?\s*\)")
 
 
@@ -214,6 +223,44 @@ def main():
                 other = parsed.get(f) or parse(f)
                 if frag not in other.ids:
                     F(f"<{tag} {attr}={url}> points to a missing id in {f.relative_to(root)}")
+
+    # inline scripts: the files they import must exist
+    for path in parsed:
+        rel = path.relative_to(root).as_posix()
+        for spec in JS_IMPORT.findall(path.read_text(encoding="utf-8")):
+            if spec.startswith(".") and not (path.parent / spec).resolve().exists():
+                fails.append(f"{rel}: script imports {spec}, which does not exist")
+
+    # served scripts and stylesheets (the portal, the contact form, vendored libraries)
+    assets = [f for f in sorted(root.rglob("*")) if f.suffix in (".js", ".mjs", ".css") and f.is_file()
+              and not prelaunch_check.SKIP_DIRS.intersection(f.relative_to(root).parts[:-1])]
+    sums = {}
+    readme = root / "vendor/README.md"
+    if readme.exists():
+        sums = {name: digest for digest, name in re.findall(r"^([0-9a-f]{64})\s+(\S+)$", readme.read_text(encoding="utf-8"), re.M)}
+    for f in assets:
+        rel = f.relative_to(root).as_posix()
+        text = f.read_text(encoding="utf-8")
+        if TRACKERS.search(text):
+            fails.append(f"{rel}: tracking or third-party code found: {TRACKERS.search(text).group(0)}")
+        if rel.startswith("vendor/"):
+            if sums.get(f.name) != hashlib.sha256(f.read_bytes()).hexdigest():
+                fails.append(f"{rel}: does not match a checksum in vendor/README.md")
+            continue
+        for url in OUTSIDE.findall(text):
+            if not url.startswith(("http://www.w3.org/", SITE)):
+                fails.append(f"{rel}: mentions an outside address: {url}")
+        if STORAGE.search(text):
+            fails.append(f"{rel}: stores or beacons something: {STORAGE.search(text).group(0)}")
+        specs = JS_IMPORT.findall(text) + JS_HERE.findall(text)
+        if f.suffix == ".css":
+            specs += [u for u in CSS_URL.findall(text) if not u.startswith(("#", "data:"))]
+        for spec in specs:
+            if spec.startswith(".") and not (f.parent / spec).resolve().exists():
+                fails.append(f"{rel}: points to {spec}, which does not exist")
+    for name in sums:
+        if not (root / "vendor" / name).exists():
+            fails.append(f"vendor/README.md lists {name}, which is not in vendor/")
 
     # sitemap
     sm = root / "sitemap.xml"
