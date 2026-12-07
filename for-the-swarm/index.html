@@ -456,16 +456,22 @@
             requestAnimationFrame(tick);
           })(last);
         }
+        var opener = document.getElementById("open-cinema"), closer = document.getElementById("close-cinema");
         function openCinema() {
           cinema.classList.add("is-open");
+          closer.focus();
           reel.currentTime = 0;
           reel.muted = false;
           reel.play().catch(function () { reel.muted = true; reel.play().catch(function () {}); });
         }
         function closeCinema() {
+          if (!cinema.classList.contains("is-open")) return;
           cinema.classList.remove("is-open");
           reel.pause();
+          opener.focus();
         }
+        /* keep keyboard focus inside the open reel: the Close button is its only control */
+        cinema.addEventListener("keydown", function (e) { if (e.key === "Tab") { e.preventDefault(); closer.focus(); } });
         document.getElementById("open-cinema").addEventListener("click", openCinema);
         document.getElementById("close-cinema").addEventListener("click", function (e) { e.stopPropagation(); closeCinema(); });
         cinema.addEventListener("click", closeCinema);
