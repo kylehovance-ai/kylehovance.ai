@@ -267,6 +267,7 @@
 
     <main id="main" class="plain contact arrive-static">
       <svg class="arrive-crystal" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><use href="#crystal-8" /></svg>
+      <div class="arrive-crystal-live" aria-hidden="true"><canvas></canvas></div>
       <div class="wrap">
         <div class="arrive-grid">
           <div class="arrive-intro">
@@ -337,6 +338,12 @@
       import { wire } from "./form.js";
       const form = wire(document.querySelector(".cform"));
       try { form.setTopic(new URLSearchParams(location.search).get("topic")); } catch (e) {}
+      /* the hero's crystal, live: it replaces the still one only once it is drawing */
+      import("../portal/crystal.js").then((m) => {
+        const host = document.querySelector(".arrive-crystal-live");
+        m.mountCrystal(host);
+        document.querySelector("main").classList.add("has-live-crystal");
+      }).catch(() => {});
     </script>
   </body>
 </html>

@@ -39,6 +39,19 @@
   .arrive-crystal { left: 50%; top: 3rem; width: min(64vw, 20rem); margin-left: max(-32vw, -10rem); opacity: 0.3; }
 }
 
+/* the live crystal (portal/crystal.js): the hero's own, placed over the journey's crystal, then taking its place */
+.arrive-crystal-live {
+  position: absolute; left: 6%; top: 8%; width: min(38vw, 31rem); aspect-ratio: 1;
+  pointer-events: none; opacity: 0; transition: opacity 0.9s ease;
+}
+.arrive-crystal-live canvas { display: block; width: 100%; height: 100%; }
+.has-live-crystal .arrive-crystal-live { opacity: 1; }
+.has-live-crystal .arrive-crystal { opacity: 0 !important; }
+@media (max-width: 899px) {
+  .arrive-crystal-live { left: 50%; top: 3rem; width: min(64vw, 20rem); margin-left: max(-32vw, -10rem); }
+  .has-live-crystal .arrive-crystal-live { opacity: 0.3; }
+}
+
 /* ---------- the arrival: a heading beside the form ---------- */
 .arrive-grid { position: relative; width: 100%; max-width: 66rem; margin: 0 auto; display: grid; gap: 1.75rem; }
 @media (min-width: 900px) {
