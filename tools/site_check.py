@@ -305,6 +305,13 @@ def main():
         if not m or datetime.fromisoformat(m.group(1).replace("Z", "+00:00")) <= datetime.now(timezone.utc):
             fails.append(".well-known/security.txt has no future Expires")
 
+    # AVIF: a tiled ("grid") AVIF, which macOS's encoder writes for large images, doesn't decode in Firefox, and
+    # <picture> never falls back once it picks a type: Firefox showed the portrait's alt text (S144). Single images only.
+    for av in sorted(root.rglob("*.avif")):
+        head = av.read_bytes()[:4096]
+        if b"grid" in head or head.count(b"ispe") > 1:
+            fails.append(f"{av.relative_to(root).as_posix()}: tiled AVIF (grid); Firefox can't show it. Re-encode as one image")
+
     mode, problems = prelaunch_check.check(root)
     fails += [f"crawl mode: {msg}" for msg in problems]
 
