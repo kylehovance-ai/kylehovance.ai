@@ -1,0 +1,167 @@
+/* The contact form, the still sky behind it, and the portal dialog that carries visitors to it.
+   Used by /contact/ and, on the home page, loaded only when someone asks to talk to Kyle.
+   Colours and fonts come from the page's own tokens (--void, --gold, --cream, --serif, --sans). */
+
+/* ---------- the still sky: the arrival, without motion ---------- */
+.arrive-static {
+  background:
+    radial-gradient(58rem 40rem at 14% 26%, rgb(70 56 168 / 0.42), transparent 62%),
+    radial-gradient(46rem 44rem at 76% 6%, rgb(40 72 170 / 0.3), transparent 66%),
+    radial-gradient(40rem 28rem at 90% 84%, rgb(224 180 90 / 0.13), transparent 62%),
+    radial-gradient(38rem 26rem at 30% 98%, rgb(128 62 158 / 0.2), transparent 64%),
+    radial-gradient(30rem 22rem at 52% 50%, rgb(20 26 58 / 0.6), transparent 70%),
+    #05080f;
+}
+.arrive-static::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.8;
+  background-image:
+    radial-gradient(1.3px 1.3px at 22px 34px, #f3e6c8 50%, transparent 52%),
+    radial-gradient(1px 1px at 141px 88px, #cfe2ff 50%, transparent 52%),
+    radial-gradient(1.6px 1.6px at 97px 203px, #f3c97a 50%, transparent 52%),
+    radial-gradient(1px 1px at 233px 157px, #f3e6c8 50%, transparent 52%),
+    radial-gradient(0.8px 0.8px at 64px 270px, rgb(243 230 200 / 0.7) 50%, transparent 52%),
+    radial-gradient(1px 1px at 301px 41px, #cfe2ff 50%, transparent 52%),
+    radial-gradient(0.8px 0.8px at 12px 121px, rgb(243 230 200 / 0.6) 50%, transparent 52%),
+    radial-gradient(0.9px 0.9px at 77px 19px, rgb(207 226 255 / 0.7) 50%, transparent 52%),
+    radial-gradient(0.8px 0.8px at 158px 141px, rgb(243 230 200 / 0.55) 50%, transparent 52%),
+    radial-gradient(1.1px 1.1px at 49px 163px, rgb(243 201 122 / 0.8) 50%, transparent 52%),
+    radial-gradient(0.8px 0.8px at 119px 61px, rgb(243 230 200 / 0.6) 50%, transparent 52%),
+    radial-gradient(0.9px 0.9px at 187px 109px, rgb(207 226 255 / 0.6) 50%, transparent 52%);
+  background-size: 263px 311px, 337px 293px, 389px 347px, 317px 269px, 283px 331px, 353px 307px,
+    173px 197px, 211px 181px, 229px 251px, 193px 223px, 239px 199px, 251px 233px;
+}
+.arrive-crystal {
+  position: absolute; left: 6%; top: 8%; width: min(38vw, 31rem); height: auto; aspect-ratio: 1;
+  color: #e0b45a; opacity: 0.85; pointer-events: none;
+  filter: drop-shadow(0 0 14px rgb(224 180 90 / 0.35));
+}
+@media (max-width: 899px) {
+  .arrive-crystal { left: 50%; top: 3rem; width: min(64vw, 20rem); margin-left: max(-32vw, -10rem); opacity: 0.3; }
+}
+
+/* ---------- the arrival: a heading beside the form ---------- */
+.arrive-grid { position: relative; width: 100%; max-width: 66rem; margin: 0 auto; display: grid; gap: 1.75rem; }
+@media (min-width: 900px) {
+  .arrive-grid { grid-template-columns: 1fr minmax(22rem, 27rem); gap: 3rem; align-items: end; }
+}
+.arrive-intro h1, .arrive-intro h2 {
+  font-size: clamp(2.6rem, 5.4vw, 4rem); line-height: 1.02; margin: 0 0 1rem;
+  text-shadow: 0 2px 28px rgb(5 8 15 / 0.95);
+}
+.arrive-intro h2:focus { outline: none; }
+.arrive-intro .lede { max-width: 30rem; margin-bottom: 0; text-shadow: 0 1px 16px rgb(5 8 15 / 0.95); }
+
+.cpanel {
+  background: rgb(7 11 22 / 0.7);
+  border: 1px solid rgb(224 180 90 / 0.22);
+  border-radius: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.85), inset 0 1px 0 rgb(243 230 200 / 0.06);
+}
+
+/* ---------- the form ---------- */
+.cform { color-scheme: dark; margin: 0; }
+.cf-fields { display: grid; gap: 1rem; }
+.cf-field label {
+  display: block; margin-bottom: 0.4rem;
+  font-size: 0.72rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: #f3c97a;
+}
+.cf-opt { letter-spacing: 0.06em; text-transform: none; font-weight: 300; color: rgb(243 230 200 / 0.8); }
+.cform input, .cform select, .cform textarea {
+  display: block; width: 100%; min-height: 3rem; margin: 0; padding: 0.7rem 0.9rem;
+  font-family: var(--sans); font-size: 1rem; font-weight: 300; line-height: 1.5;
+  color: #f3e6c8; background-color: rgb(5 8 15 / 0.82);
+  border: 1px solid rgb(224 180 90 / 0.6); border-radius: 0.6rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.cform textarea { resize: vertical; min-height: 7.5rem; }
+.cform select {
+  -webkit-appearance: none; appearance: none; padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23f3c97a' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 0.95rem center; background-size: 0.75rem;
+}
+.cform select option { background: #0a0f1c; color: #f3e6c8; }
+.cform input:focus, .cform select:focus, .cform textarea:focus {
+  outline: 2px solid #f3c97a; outline-offset: 2px; border-color: #f3c97a;
+  box-shadow: 0 0 24px -6px rgb(243 201 122 / 0.55);
+}
+.cform [aria-invalid="true"] { border-color: #ff9d8a; }
+.cf-err { margin: 0.35rem 0 0; font-size: 0.9rem; color: #ffb7a8; }
+.cf-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.cf-actions { display: flex; margin-top: 0.25rem; }
+.cf-actions .btn { border: 0; cursor: pointer; }
+.cf-actions .btn[disabled] { opacity: 0.6; cursor: progress; }
+.cf-status { outline: none; }
+.cf-status:empty { display: none; }
+.cf-status p { margin: 0.9rem 0 0; color: #f3e6c8; }
+.cform.is-sent .cf-status p { margin-top: 0; font-family: var(--serif); font-size: 1.5rem; line-height: 1.25; }
+.cf-fine { margin: 1rem 0 0; font-size: 0.82rem; line-height: 1.5; color: rgb(243 230 200 / 0.8); }
+
+/* ---------- the portal dialog (home page only) ---------- */
+.portal {
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden;
+  color: #f3e6c8; opacity: 0; transition: opacity 0.5s ease;
+}
+.portal.is-open { opacity: 1; }
+.portal.is-leaving { opacity: 0; transition-duration: 0.28s; pointer-events: none; }
+.portal-canvas {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  opacity: 0; transition: opacity 0.6s ease;
+}
+.portal.is-live .portal-canvas { opacity: 1; }
+.portal .arrive-crystal { opacity: 0; transition: opacity 0.9s ease; }
+.portal.is-arrived:not(.is-live) .arrive-crystal { opacity: 0.85; }
+@media (max-width: 899px) { .portal.is-arrived:not(.is-live) .arrive-crystal { opacity: 0.3; } }
+.portal-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 52%, rgb(5 8 15 / 0.6) 100%);
+}
+.portal-flash {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle at 50% 52%, #fffdf5 0%, #fbeabb 40%, #ecc777 78%, #d9ad58 100%);
+}
+.portal-ember {
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  pointer-events: none; opacity: 0; transition: opacity 0.4s ease;
+  background: radial-gradient(circle, #fff4d6 0 28%, #f3c97a 48%, rgb(243 201 122 / 0) 72%);
+  box-shadow: 0 0 18px 6px rgb(243 201 122 / 0.55), 0 0 60px 22px rgb(224 180 90 / 0.25);
+}
+.portal.is-riding .portal-ember { opacity: 1; animation: portal-ember 1.1s ease-in-out infinite; }
+.portal.is-live .portal-ember, .portal.is-arrived .portal-ember { opacity: 0; animation: none; }
+@keyframes portal-ember { 50% { transform: scale(1.5); } }
+
+.portal-skip, .portal-close {
+  position: absolute; z-index: 3; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 2.75rem; border-radius: 999px;
+  border: 1px solid rgb(224 180 90 / 0.6); background: rgb(5 8 15 / 0.6); color: #f3e6c8;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font-family: var(--sans); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase;
+  transition: border-color 0.3s ease, color 0.3s ease;
+}
+.portal-skip:hover, .portal-close:hover { border-color: #f3c97a; color: #f3c97a; }
+.portal-skip {
+  right: max(1.25rem, env(safe-area-inset-right)); bottom: max(1.25rem, env(safe-area-inset-bottom));
+  padding: 0 1.25rem;
+}
+.portal-close {
+  position: fixed; top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right));
+  width: 2.75rem; padding: 0; font-size: 1.4rem; letter-spacing: 0; line-height: 1;
+}
+.portal .arrive {
+  position: absolute; inset: 0; z-index: 2; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; align-items: center;
+  padding: 4.75rem var(--gutter, 1.5rem) max(2.5rem, env(safe-area-inset-bottom));
+  opacity: 0; transform: translateY(14px);
+  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.portal .arrive.is-in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* no ride and no movement: only a gentle fade to the form */
+  .portal { transition-duration: 0.4s !important; }
+  .portal .arrive { transform: none; transition-duration: 0.4s !important; }
+  .portal-ember { animation: none !important; }
+}
