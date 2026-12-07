@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>Kyle Hovance</title>
+  <rect width="40" height="40" rx="8" fill="#05080f"/>
+  <g transform="translate(20 20) scale(0.86) translate(-20 -20)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6.1 23.44L10.11 19.66L18.55 17.4L27.68 17.3L33.9 19.58M18.36 2.6L10.11 19.66M18.36 2.6L18.55 17.4M18.36 2.6L27.68 17.3M21.85 37.4L10.11 19.66M21.85 37.4L18.55 17.4M21.85 37.4L27.68 17.3" stroke="#e0b45a" stroke-width="0.9" opacity="0.5"/>
+    <path d="M33.9 19.58L32.84 23.72L22.66 27.21L10.55 26.93L6.1 23.44M18.36 2.6L33.9 19.58M18.36 2.6L32.84 23.72M18.36 2.6L22.66 27.21M18.36 2.6L10.55 26.93M18.36 2.6L6.1 23.44M21.85 37.4L33.9 19.58M21.85 37.4L32.84 23.72M21.85 37.4L22.66 27.21M21.85 37.4L10.55 26.93M21.85 37.4L6.1 23.44" stroke="#f3c97a" stroke-width="1.5"/>
+    <circle cx="20.25" cy="21.47" r="3.6" fill="#7ebaff" fill-opacity="0.32" stroke="none"/>
+    <circle cx="20.25" cy="21.47" r="1.6" fill="#e4f1ff" stroke="none"/>
+  </g>
+</svg>
