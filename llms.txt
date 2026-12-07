@@ -18,7 +18,7 @@ Pricing: The Map is a fixed price; later work is quoted from what the Map finds,
 
 - [Home](https://kylehovance.ai/): who we are, what we do, how we work, case studies, FAQ.
 - [How we work](https://kylehovance.ai/#how-we-work): written memory, tests first, sealed rooms, a second opinion, guards tested by attack, people sign what matters.
-- [Case studies](https://kylehovance.ai/#case-studies): a health-services platform rebuild, and The Swarm's own operations.
+- [Case studies](https://kylehovance.ai/#case-studies): a health-services platform rebuild.
 - [FAQ](https://kylehovance.ai/#questions): data safety, failures, mistakes, staff, speed, Kyle's role, cost.
 - [Our story](https://kylehovance.ai/for-the-swarm/): the story behind The Swarm.
 - [Privacy](https://kylehovance.ai/privacy/): no cookies, no analytics, no tracking.
