@@ -26,6 +26,7 @@ function styles() {
 const MARKUP = `
 <canvas class="portal-canvas" aria-hidden="true"></canvas>
 <svg class="arrive-crystal" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><use href="#crystal-8" /></svg>
+<div class="arrive-crystal-live" aria-hidden="true"><canvas></canvas></div>
 <div class="portal-vignette" aria-hidden="true"></div>
 <div class="portal-ember" aria-hidden="true"></div>
 <div class="portal-flash" aria-hidden="true"></div>
@@ -57,7 +58,8 @@ function build(o) {
   const qs = new URLSearchParams(win.location.search);
   const media = (q) => { try { return win.matchMedia(q).matches; } catch (e) { return false; } };
   const coarse = media("(pointer: coarse)");
-  let journey = null, arrived = false, closed = false, timer = 0;
+  let journey = null, arrived = false, closed = false, timer = 0, live = null, liveTimer = 0;
+  const liveEl = $(".arrive-crystal-live");
 
   /* everything behind the dialog goes quiet while it is open */
   const hushed = [];
@@ -73,6 +75,35 @@ function build(o) {
   root.classList.add("is-open");
   if (!o.fromHistory) win.history.pushState({ portal: true }, "");
 
+  function note(reason) {
+    root.setAttribute("data-skipped", String(reason));
+    try { console.info("[portal] skipped the ride:", reason); } catch (e) {}
+    if (qs.has("debug")) {
+      const tag = d.createElement("p");
+      tag.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9;margin:0;padding:6px 10px;font:12px/1.3 monospace;color:#05080f;background:#f3c97a;border-radius:4px";
+      tag.textContent = "portal skipped: " + reason;
+      root.appendChild(tag);
+    }
+  }
+  function placeLive() {
+    if (!journey || !journey.crystalRect) return false;
+    const c = journey.crystalRect(), size = Math.round(c.unit * 4);
+    if (!(size > 40)) return false;
+    Object.assign(liveEl.style, { left: Math.round(c.x - size / 2) + "px", top: Math.round(c.y - size / 2) + "px",
+      width: size + "px", height: size + "px", marginLeft: "0" });
+    return true;
+  }
+  function goLive() {
+    if (closed || live) return;
+    import(here("./crystal.js")).then((m) => {
+      if (closed || live) return;
+      placeLive();
+      live = m.mountCrystal(liveEl);
+      void liveEl.offsetWidth;
+      root.classList.add("has-live-crystal");
+      if (journey && journey.fadeCrystal) journey.fadeCrystal(0.9);
+    }).catch((e) => { try { console.info("[portal] live crystal unavailable:", e && e.message); } catch (x) {} });
+  }
   function arrive() {
     if (arrived || closed) return;
     arrived = true;
@@ -83,11 +114,14 @@ function build(o) {
     root.classList.add("is-arrived");
     void arriveEl.offsetWidth;
     arriveEl.classList.add("is-in");
+    /* the hero's own crystal takes over: same form, same slow turn, leaning toward the mouse */
+    liveTimer = setTimeout(goLive, journey ? 500 : 0);
     /* focus goes into the form; on touch screens it goes to the form's heading, so the keyboard doesn't cover the arrival */
     if (coarse) title.focus({ preventScroll: true }); else form.focusFirst();
   }
-  function fail() {
+  function fail(why) {
     if (closed) return;
+    note(why && why.message ? why.message : why || "unknown");
     if (journey) { try { journey.dispose(); } catch (e) {} journey = null; }
     root.classList.remove("is-live");
     arrive();
@@ -104,7 +138,7 @@ function build(o) {
     ember.style.left = cx + "px"; ember.style.top = cy + "px";
     root.classList.add("is-riding");
     skip.focus({ preventScroll: true });
-    timer = setTimeout(fail, 8000);
+    timer = setTimeout(() => fail("slow download (8s)"), 8000);
     Promise.all([import(here("../vendor/three.module.min.js")), import(here("./journey.js"))]).then((mods) => {
       clearTimeout(timer);
       if (closed) return;
@@ -117,7 +151,7 @@ function build(o) {
         freezeAt: qs.has("at") ? parseFloat(qs.get("at")) || 0 : null,
         onFlash: (v) => { flash.style.opacity = v < 0.004 ? "0" : v.toFixed(3); },
         onArrive: arrive,
-        onFail: fail,
+        onFail: (e) => fail(e || "render failure"),
       });
       journey.start();
       root.classList.add("is-live");
@@ -128,7 +162,8 @@ function build(o) {
   function teardown() {
     if (closed) return;
     closed = true;
-    clearTimeout(timer);
+    clearTimeout(timer); clearTimeout(liveTimer);
+    if (live) { try { live.destroy(); } catch (e) {} live = null; }
     if (journey) { try { journey.dispose(); } catch (e) {} journey = null; }
     d.removeEventListener("keydown", onKey, true);
     win.removeEventListener("resize", onResize);
@@ -154,18 +189,22 @@ function build(o) {
     else if (ev.shiftKey && at === first) { ev.preventDefault(); last.focus(); }
     else if (!ev.shiftKey && at === last) { ev.preventDefault(); first.focus(); }
   }
-  function onResize() { if (journey) journey.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); }
+  function onResize() { if (journey) { journey.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); if (live) placeLive(); } }
 
   d.addEventListener("keydown", onKey, true);
   win.addEventListener("resize", onResize);
   skip.addEventListener("click", doSkip);
   $(".portal-close").addEventListener("click", close);
 
-  const weak = (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 4) <= 1;
+  /* No core-count or memory checks: privacy browsers (Brave) report fake low values, which skipped the ride on a fast
+     Mac (S144). A slow device is caught by the 8s download timer and the journey's own frame-rate check instead. */
+  const saveData = !!(navigator.connection && navigator.connection.saveData);
+  const why = o.instant ? "instant (history)" : media("(prefers-reduced-motion: reduce)") ? "prefers-reduced-motion"
+    : saveData ? "data saver on" : !win.WebGLRenderingContext ? "no WebGL" : "";
   try {
-    if (o.instant || media("(prefers-reduced-motion: reduce)") || weak || !win.WebGLRenderingContext) arrive();
+    if (why) { note(why); arrive(); }
     else ride();
-  } catch (e) { fail(); }
+  } catch (e) { fail(e); }
 
   return { teardown };
 }

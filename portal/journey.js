@@ -158,10 +158,13 @@ void main() {
 export function createJourney(THREE, o) {
   const V3 = THREE.Vector3;
   let W = o.width, H = o.height, pr = o.dpr || 1;
-  const renderer = o.renderer || new THREE.WebGLRenderer({
+  /* Ask for a real GPU first; if the browser says no (some report a caveat on real hardware), take what it offers. */
+  const make = (strict) => new THREE.WebGLRenderer({
     canvas: o.canvas, antialias: false, alpha: false, powerPreference: "high-performance",
-    failIfMajorPerformanceCaveat: !o.allowSoftware,
+    failIfMajorPerformanceCaveat: strict,
   });
+  let renderer = o.renderer;
+  if (!renderer) { try { renderer = make(!o.allowSoftware); } catch (e) { renderer = make(false); pr = 1; } }
   renderer.setPixelRatio(pr);
   renderer.setSize(W, H, false);
   renderer.setClearColor(0x05080f, 1);
@@ -376,7 +379,7 @@ export function createJourney(THREE, o) {
 
   const look = new V3(), tmp = new V3(), heart = new V3();
   const origin = o.origin || [0, -0.2];
-  let t = 0, clock = 0, arrived = false, endFov = 55, dim = 1;
+  let t = 0, clock = 0, arrived = false, endFov = 55, dim = 1, fadeAt = -1, fadeLen = 0.9;
 
   function layout() {
     cam.aspect = W / H;
@@ -420,7 +423,9 @@ export function createJourney(THREE, o) {
     streakMat.uniforms.uA.value = sm(22, 80, v) * 0.55;
 
     crystal.visible = after > -0.1;
-    uCA.value = sm(0, 1.1, after) * dim;
+    /* once the live crystal takes over (portal/crystal.js, the hero's own), this one fades away */
+    const fk = fadeAt < 0 ? 1 : Math.max(0, 1 - (clock - fadeAt) / fadeLen);
+    uCA.value = sm(0, 1.1, after) * dim * fk;
     spinA.rotation.y = clock * 0.16;
     spinB.rotation.y = -clock * 0.072;
 
@@ -433,7 +438,7 @@ export function createJourney(THREE, o) {
     spark.position.lerp(heart, home);
     spark.scale.setScalar(mix(mix(0.6, 3.2, k), crystal.scale.x * 1.7, home) * (1 + 0.08 * Math.sin(clock * 9)));
     spark.quaternion.copy(cam.quaternion);
-    sparkMat.uniforms.uA.value = mix(1, 0.75 * dim, home);
+    sparkMat.uniforms.uA.value = mix(1, 0.75 * dim, home) * fk;
 
     if (dt > 0 && after < 1.2) {
       for (let n = 0; n < 2; n++) {
@@ -480,6 +485,14 @@ export function createJourney(THREE, o) {
     step,
     get time() { return t; },
     get arrived() { return arrived; },
+    /* where the crystal sits on screen, in CSS pixels: its centre, and how many pixels one unit of its form spans */
+    crystalRect() {
+      const p = crystal.position.clone().project(cam);
+      const d = cam.position.distanceTo(crystal.position);
+      const ppu = H / (2 * d * Math.tan(cam.fov * Math.PI / 360));
+      return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, unit: ppu * crystal.scale.x };
+    },
+    fadeCrystal(sec) { if (fadeAt < 0) { fadeAt = clock; fadeLen = sec || 0.9; } },
     start() {
       last = performance.now();
       step(0);
