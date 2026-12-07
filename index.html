@@ -7,6 +7,7 @@
     <title>Kyle Hovance and The Swarm · Modern-day magic for your business</title>
     <meta name="description" content="One human builder and a team of AI agents that works through the night. We find the work in your business that AI can truly do, build it carefully, and keep it running." />
     <meta name="theme-color" content="#05080f" />
+    <meta name="contact-endpoint" content="/api/contact" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -1255,7 +1256,7 @@
             <li><a href="#case-studies">Case studies</a></li>
             <li><a href="#questions">Questions</a></li>
           </ul>
-          <a class="btn btn-gold" href="mailto:kyle@vancedcorp.com?subject=Talk%20to%20Kyle">Talk to Kyle</a>
+          <a class="btn btn-gold" href="contact/" data-portal>Talk to Kyle</a>
         </nav>
       </div>
     </header>
@@ -1291,7 +1292,7 @@
             <h1 id="hero-title"><span class="nowrap">Modern-day</span> magic for your business. <em>Receipts included.</em></h1>
             <p class="lede"><strong>We’re Kyle and The Swarm: one human builder and a team of AI agents that works through the night.</strong> We find the work in your business that AI can truly do, build it carefully, and keep it running. A human signs off on anything that matters.</p>
             <div class="actions">
-              <a class="btn btn-gold" href="mailto:kyle@vancedcorp.com?subject=Talk%20to%20Kyle">Talk to Kyle</a>
+              <a class="btn btn-gold" href="contact/" data-portal>Talk to Kyle</a>
               <a class="quiet-link" href="for-the-swarm/"><span>Our story</span> <span aria-hidden="true" style="border:0">→</span></a>
             </div>
           </div>
@@ -1639,7 +1640,7 @@
             <div class="map-close">
               <p class="map-terms">Fixed price. Fixed length. No obligation to do the next thing.</p>
               <div class="cta-stack">
-                <a class="btn btn-gold" href="mailto:kyle@vancedcorp.com?subject=Start%20a%20Map">Start a Map with Kyle</a>
+                <a class="btn btn-gold" href="contact/?topic=The%20Map" data-portal data-topic="The Map">Start a Map with Kyle</a>
                 <p class="cta-note">Start with a 20-minute conversation.</p>
               </div>
             </div>
@@ -1877,7 +1878,7 @@
               <p><strong><a href="#the-map">Start with The Map.</a></strong> Two weeks, read-only, one fixed price: what you really have, where AI really pays, and one thing already working. Every job on this page is a piece of it.</p>
             </div>
             <div class="cta-stack">
-              <a class="btn btn-gold" href="mailto:kyle@vancedcorp.com?subject=A%20smaller%20job">Talk to Kyle</a>
+              <a class="btn btn-gold" href="contact/?topic=A%20smaller%20job" data-portal data-topic="A smaller job">Talk to Kyle</a>
               <p class="cta-note">Start with a 20-minute conversation.</p>
             </div>
           </div>
@@ -1917,7 +1918,7 @@
               <h3>The rest is easier to show than to explain.</h3>
             </div>
             <div class="cta-stack">
-              <a class="btn btn-gold" href="mailto:kyle@vancedcorp.com?subject=Talk%20to%20Kyle">Talk to Kyle</a>
+              <a class="btn btn-gold" href="contact/" data-portal>Talk to Kyle</a>
               <p class="cta-note">Start with a 20-minute conversation.</p>
             </div>
           </div>
@@ -2073,7 +2074,7 @@
           <p class="lede">Tell us about the job in your business that everyone dreads. We’ll tell you, honestly, whether AI can do it.</p>
           <p class="short">A 20-minute first conversation. No slides.</p>
           <div class="actions">
-            <a class="btn btn-gold" href="mailto:kyle@vancedcorp.com?subject=Talk%20to%20Kyle">Talk to Kyle</a>
+            <a class="btn btn-gold" href="contact/" data-portal>Talk to Kyle</a>
           </div>
         </div>
       </section>
@@ -2533,6 +2534,44 @@
         open.addEventListener("click", () => { if (!img.src) img.src = img.dataset.src; v.showModal(); });
         v.addEventListener("click", () => v.close());
         v.addEventListener("close", () => open.focus());
+      })();
+    </script>
+    <script>
+      /* Talk to Kyle: the portal. Each link goes to the plain contact page; with JS, a click opens the portal over
+         this page instead. Its code (and three.js) is fetched only then, or warmed when a pointer or focus lands on
+         a button. If anything fails, the link simply goes to the contact page. Add ?portal=1 to the address to play it on load. */
+      (() => {
+        const links = document.querySelectorAll("a[data-portal]");
+        if (!links.length || !window.history || !history.pushState) return;
+        let warm = false;
+        const warmUp = () => {
+          if (warm || (navigator.connection && navigator.connection.saveData)) return;
+          warm = true;
+          let still = false;
+          try { still = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+          ["portal/overlay.js", "contact/form.js"].concat(still ? [] : ["portal/journey.js", "vendor/three.module.min.js"]).forEach((src) => {
+            const l = document.createElement("link");
+            l.rel = "modulepreload"; l.href = src;
+            document.head.appendChild(l);
+          });
+        };
+        const go = (link) => {
+          const href = link ? link.href : "contact/";
+          import("./portal/overlay.js")
+            .then((m) => m.open({ origin: link, topic: link ? link.getAttribute("data-topic") || "" : "" }))
+            .catch(() => { location.href = href; });
+        };
+        links.forEach((link) => {
+          link.addEventListener("pointerenter", warmUp, { passive: true });
+          link.addEventListener("focus", warmUp);
+          link.addEventListener("touchstart", warmUp, { passive: true });
+          link.addEventListener("click", (ev) => {
+            if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+            ev.preventDefault();
+            go(link);
+          });
+        });
+        if (/[?&]portal=1\b/.test(location.search)) go(null);
       })();
     </script>
   </body>
