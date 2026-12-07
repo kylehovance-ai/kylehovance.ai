@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Pre-publish check for the static site. Python 3 standard library only.
+
+Checks, for every HTML page in the repo:
+  - lang on <html>, exactly one <title>, a meta description, a canonical (not on 404.html), exactly one <h1>,
+    headings that never jump down more than one level;
+  - every <img> has alt (empty alt only inside aria-hidden decoration) and width/height;
+  - every internal link, asset, srcset, CSS url() and <use href> resolves to a real file (and #fragment to a real id);
+  - no third-party requests for page resources (scripts, styles, fonts, images, media) and no tracking code;
+  - every JSON-LD block parses;
+  - pre-launch/launch consistency (tools/prelaunch_check.py).
+And for the site: sitemap.xml lists every indexable page and only real pages, the manifest's icons exist,
+and /.well-known/security.txt has a future Expires.
+
+[[KYLE: ...]] placeholders are listed as warnings, not failures.
+Usage: python3 tools/site_check.py [site_root]   (exit 1 on any failure)
+"""
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prelaunch_check  # noqa: E402
+
+SITE = "https://kylehovance.ai"
+NOT_IN_SITEMAP = {"404.html"}
+TRACKERS = re.compile(r"googletagmanager|google-analytics|gtag\(|fbq\(|plausible|umami|segment\.com|hotjar|clarity\.ms|matomo|posthog|mixpanel|googleapis|gstatic", re.I)
+CSS_URL = re.compile(r"url\(\s*['\"]?([^'\")]+)['\"]?\s*\)")
+
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.lang = None
+        self.titles = 0
+        self.meta = {}
+        self.links = []          # (tag, attr, value, is_resource)
+        self.ids = set()
+        self.headings = []
+        self.imgs = []           # (attrs, inside_aria_hidden)
+        self.jsonld = []
+        self.styles = []
+        self.canonical = None
+        self._stack = []         # aria-hidden flags of open elements
+        self._in = None
+        self._buf = []
+        self._svg = 0            # depth inside <svg>, where <title> is an SVG label, not the page title
+
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        hidden = (a.get("aria-hidden") == "true") or (self._stack[-1] if self._stack else False)
+        if tag not in self.VOID:
+            self._stack.append(hidden)
+        if "id" in a:
+            self.ids.add(a["id"])
+        if tag == "svg":
+            self._svg += 1
+        if tag == "html":
+            self.lang = a.get("lang")
+        elif tag == "title" and not self._svg:
+            self.titles += 1
+        elif tag == "meta":
+            key = a.get("name") or a.get("property")
+            if key:
+                self.meta.setdefault(key.lower(), []).append(a.get("content", ""))
+        elif tag == "link":
+            rel = (a.get("rel") or "").lower()
+            if rel == "canonical":
+                self.canonical = a.get("href")
+            else:
+                self.links.append((tag, "href", a.get("href", ""), True))
+        elif re.fullmatch(r"h[1-6]", tag):
+            self.headings.append(int(tag[1]))
+        elif tag == "a" and "href" in a:
+            self.links.append((tag, "href", a["href"], False))
+        elif tag in ("img", "source", "video", "audio", "script", "iframe", "use"):
+            for attr in ("src", "data-src", "poster", "href"):
+                if a.get(attr):
+                    self.links.append((tag, attr, a[attr], tag != "use"))
+            if a.get("srcset"):
+                for part in a["srcset"].split(","):
+                    self.links.append((tag, "srcset", part.strip().split(" ")[0], True))
+            if tag == "img":
+                self.imgs.append((a, hidden))
+        if tag == "script" and (a.get("type") or "") == "application/ld+json":
+            self._in, self._buf = "jsonld", []
+        elif tag == "style":
+            self._in, self._buf = "style", []
+        if a.get("style"):
+            self.styles.append(a["style"])
+
+    def handle_endtag(self, tag):
+        if tag == "svg" and self._svg:
+            self._svg -= 1
+        if tag not in self.VOID and self._stack:
+            self._stack.pop()
+        if self._in == "jsonld" and tag == "script":
+            self.jsonld.append("".join(self._buf))
+            self._in = None
+        elif self._in == "style" and tag == "style":
+            self.styles.append("".join(self._buf))
+            self._in = None
+
+    def handle_data(self, data):
+        if self._in:
+            self._buf.append(data)
+
+
+def html_pages(root):
+    return list(prelaunch_check.pages(root))
+
+
+def parse(path):
+    p = Page()
+    p.feed(path.read_text(encoding="utf-8"))
+    return p
+
+
+def target_file(root, page_path, url):
+    """Map an internal URL to (file Path or None, fragment). None file = same page."""
+    parts = urlsplit(url)
+    path = unquote(parts.path)
+    if parts.scheme in ("http", "https"):
+        if not url.startswith(SITE):
+            return "external", parts.fragment
+    if not path:
+        return None, parts.fragment
+    base = root if path.startswith("/") else page_path.parent
+    f = (base / path.lstrip("/")).resolve()
+    if path.endswith("/") or f.is_dir():
+        f = f / "index.html"
+    return f, parts.fragment
+
+
+def main():
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent).resolve()
+    fails, warns = [], []
+    parsed = {}
+    for path in html_pages(root):
+        parsed[path] = parse(path)
+
+    for path, p in parsed.items():
+        rel = path.relative_to(root).as_posix()
+        F = lambda msg: fails.append(f"{rel}: {msg}")  # noqa: E731
+        text = path.read_text(encoding="utf-8")
+        if not p.lang:
+            F("<html> has no lang")
+        if p.titles != 1:
+            F(f"{p.titles} <title> elements (want 1)")
+        if not (p.meta.get("description") or [""])[0].strip():
+            F("no meta description")
+        if rel not in NOT_IN_SITEMAP:
+            if not p.canonical:
+                F("no canonical")
+            for key in ("og:title", "og:description", "og:image", "og:url", "twitter:card"):
+                if key not in p.meta:
+                    F(f"missing {key}")
+        h1 = p.headings.count(1)
+        if h1 != 1:
+            F(f"{h1} <h1> elements (want 1)")
+        prev = 0
+        for lvl in p.headings:
+            if prev and lvl > prev + 1:
+                F(f"heading jumps from h{prev} to h{lvl}")
+            prev = lvl
+        for a, hidden in p.imgs:
+            label = a.get("src") or a.get("data-src")
+            if a.get("alt") is None or (not a["alt"].strip() and not hidden):
+                F(f"img {label} has no descriptive alt")
+            if not (a.get("width") and a.get("height")):
+                F(f"img {label} lacks width/height")
+        for i, block in enumerate(p.jsonld):
+            try:
+                json.loads(block)
+            except ValueError as e:
+                F(f"JSON-LD block {i + 1} does not parse: {e}")
+        if TRACKERS.search(text):
+            F(f"tracking or third-party font code found: {TRACKERS.search(text).group(0)}")
+        if "[[KYLE:" in text:
+            for ph in sorted(set(re.findall(r"\[\[KYLE:[^\]]*\]\]", text))):
+                warns.append(f"{rel}: placeholder {ph}")
+
+        urls = list(p.links)
+        for css in p.styles:
+            urls += [("css", "url()", u, True) for u in CSS_URL.findall(css) if not u.startswith(("#", "data:"))]
+        if p.canonical:
+            urls.append(("link", "canonical", p.canonical, False))
+        for key in ("og:image", "twitter:image", "og:url"):
+            for v in p.meta.get(key, []):
+                urls.append(("meta", key, v, False))
+        for tag, attr, url, is_resource in urls:
+            if not url or url.startswith(("mailto:", "tel:", "data:", "javascript:")):
+                continue
+            f, frag = target_file(root, path, url)
+            if f == "external":
+                if is_resource:
+                    F(f"third-party resource request: <{tag} {attr}={url}>")
+                continue
+            if f is None:
+                if frag and frag != "top" and frag not in p.ids:
+                    F(f"<{tag} {attr}={url}> points to a missing id")
+                continue
+            if not f.exists():
+                F(f"<{tag} {attr}={url}> does not resolve to a file")
+                continue
+            if frag and f.suffix == ".html":
+                other = parsed.get(f) or parse(f)
+                if frag not in other.ids:
+                    F(f"<{tag} {attr}={url}> points to a missing id in {f.relative_to(root)}")
+
+    # sitemap
+    sm = root / "sitemap.xml"
+    if not sm.exists():
+        fails.append("sitemap.xml missing")
+    else:
+        ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = [e.text.strip() for e in ET.parse(sm).getroot().findall("s:url/s:loc", ns)]
+        listed = set()
+        for loc in locs:
+            f, _ = target_file(root, root / "index.html", loc)
+            if f == "external" or f is None or not f.exists():
+                fails.append(f"sitemap.xml lists {loc}, which is not a page in the repo")
+            else:
+                listed.add(f)
+        for path, p in parsed.items():
+            rel = path.relative_to(root).as_posix()
+            if rel in NOT_IN_SITEMAP:
+                if path in listed:
+                    fails.append(f"sitemap.xml lists {rel}, which should never be indexed")
+                continue
+            if path not in listed:
+                fails.append(f"sitemap.xml does not list {rel}")
+            if p.canonical and p.canonical not in locs:
+                fails.append(f"{rel}: canonical {p.canonical} is not the URL in sitemap.xml")
+
+    # manifest icons
+    mf = root / "site.webmanifest"
+    if mf.exists():
+        for icon in json.loads(mf.read_text(encoding="utf-8")).get("icons", []):
+            if not (root / icon["src"].lstrip("/")).exists():
+                fails.append(f"site.webmanifest icon {icon['src']} missing")
+    else:
+        fails.append("site.webmanifest missing")
+
+    # security.txt
+    st = root / ".well-known/security.txt"
+    if not st.exists():
+        fails.append(".well-known/security.txt missing")
+    else:
+        m = re.search(r"^Expires:\s*(\S+)", st.read_text(encoding="utf-8"), re.M)
+        if not m or datetime.fromisoformat(m.group(1).replace("Z", "+00:00")) <= datetime.now(timezone.utc):
+            fails.append(".well-known/security.txt has no future Expires")
+
+    mode, problems = prelaunch_check.check(root)
+    fails += [f"crawl mode: {msg}" for msg in problems]
+
+    print(f"pages checked: {len(parsed)}  |  crawl mode: {mode}")
+    for w in warns:
+        print(f"  WARN  {w}")
+    for msg in fails:
+        print(f"  FAIL  {msg}")
+    print("FAIL" if fails else "PASS")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
