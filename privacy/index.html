@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Privacy · Kyle Hovance</title>
+    <meta name="description" content="How kylehovance.ai handles your information: no cookies, no analytics, no tracking. If you email us, we use your email only to reply and to provide our services." />
+    <meta name="theme-color" content="#05080f" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <link rel="manifest" href="../site.webmanifest" />
+    <link rel="canonical" href="https://kylehovance.ai/privacy/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="Kyle Hovance" />
+    <meta property="og:url" content="https://kylehovance.ai/privacy/" />
+    <meta property="og:title" content="Privacy · Kyle Hovance" />
+    <meta property="og:description" content="How kylehovance.ai handles your information: no cookies, no analytics, no tracking. If you email us, we use your email only to reply and to provide our services." />
+    <meta property="og:image" content="https://kylehovance.ai/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A painted wizard with an owl on his shoulder, holding a small geometric light, in a library under the stars." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Privacy · Kyle Hovance" />
+    <meta name="twitter:description" content="How kylehovance.ai handles your information: no cookies, no analytics, no tracking. If you email us, we use your email only to reply and to provide our services." />
+    <meta name="twitter:image" content="https://kylehovance.ai/og.jpg" />
+    <meta name="twitter:image:alt" content="A painted wizard with an owl on his shoulder, holding a small geometric light, in a library under the stars." />
+    <link rel="preload" href="../fonts/cormorant-garamond-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* Fonts are self-hosted (SIL OFL 1.1, see fonts/OFL.txt): no third-party requests. Latin subset, variable weight. */
+      @font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 300 700; font-display: swap; src: url("../fonts/cormorant-garamond-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 300 700; font-display: swap; src: url("../fonts/cormorant-garamond-italic-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: "Outfit"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("../fonts/outfit-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      :root {
+        --void: #05080f;
+        --void-2: #0a0f1c;
+        --indigo: #141a3a;
+        --indigo-deep: #0d1230;
+        --gold: #e0b45a;
+        --gold-hot: #f3c97a;
+        --cream: #f3e6c8;
+        --cream-dim: rgb(243 230 200 / 0.8);
+        --cream-faint: rgb(243 230 200 / 0.66);
+        --line: rgb(224 180 90 / 0.22);
+        --line-strong: rgb(224 180 90 / 0.45);
+        --serif: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        --sans: Outfit, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --wrap: 72rem;
+        --gutter: clamp(1.25rem, 5vw, 3rem);
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      html {
+        background: var(--void);
+        scroll-behavior: smooth;
+        scroll-padding-top: 5rem;
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--void);
+        color: var(--cream);
+        font-family: var(--sans);
+        font-weight: 300;
+        font-size: 1.0625rem;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+      img { max-width: 100%; display: block; }
+      a { color: var(--gold-hot); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+      a:hover { color: var(--cream); }
+      strong { font-weight: 500; color: var(--cream); }
+      p { margin: 0 0 1.1em; }
+      :focus-visible {
+        outline: 2px solid var(--gold-hot);
+        outline-offset: 3px;
+        border-radius: 3px;
+      }
+      ::selection { background: rgb(224 180 90 / 0.35); color: var(--cream); }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+      }
+      .skip {
+        position: absolute; left: 1rem; top: -4rem; z-index: 100;
+        padding: 0.7rem 1.1rem; border-radius: 999px;
+        background: var(--gold); color: var(--void); font-weight: 500; text-decoration: none;
+      }
+      .skip:focus { top: 1rem; color: var(--void); }
+      .wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding-inline: var(--gutter); }
+
+      /* ---------- type ---------- */
+      .kicker {
+        margin: 0 0 1.1rem;
+        font-family: var(--sans);
+        font-size: 0.7rem;
+        font-weight: 500;
+        letter-spacing: 0.32em;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      h1, h2, h3 {
+        font-family: var(--serif);
+        font-weight: 400;
+        color: var(--cream);
+        text-wrap: balance;
+        margin: 0;
+      }
+      h2 {
+        font-size: clamp(2.2rem, 4.6vw, 3.5rem);
+        line-height: 1.04;
+        margin-bottom: 1.5rem;
+      }
+      h3 { font-size: clamp(1.55rem, 2.4vw, 1.95rem); line-height: 1.15; margin-bottom: 0.6rem; }
+      h2 em, h1 em { font-style: italic; color: var(--gold-hot); }
+      .lede { font-size: clamp(1.125rem, 1.6vw, 1.3rem); color: var(--cream-dim); max-width: 40rem; }
+      .muted { color: var(--cream-faint); }
+      .nowrap { white-space: nowrap; }
+      .status { font-style: italic; color: var(--gold); white-space: nowrap; }
+
+      /* ---------- buttons ---------- */
+      .btn {
+        display: inline-flex; align-items: center; gap: 0.6rem;
+        min-height: 3rem; padding: 0 1.5rem;
+        border-radius: 999px;
+        font-family: var(--sans); font-size: 0.8rem; font-weight: 500;
+        letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none;
+        transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      }
+      .btn-gold {
+        background: var(--gold); color: var(--void);
+        box-shadow: 0 0 0 1px rgb(243 201 122 / 0.4), 0 10px 40px -12px rgb(224 180 90 / 0.55);
+      }
+      .btn-gold:hover { background: var(--gold-hot); color: var(--void); box-shadow: 0 0 0 1px var(--gold-hot), 0 12px 48px -10px rgb(243 201 122 / 0.7); }
+      .btn-ghost { border: 1px solid var(--line-strong); color: var(--cream); background: rgb(5 8 15 / 0.35); }
+      .btn-ghost:hover { border-color: var(--gold); color: var(--gold-hot); }
+      .btn svg { width: 1rem; height: 1rem; }
+      .cta-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 0.7rem; }
+      .cta-stack .cta-note { margin: 0; font-size: 0.9rem; color: var(--cream-dim); }
+      .quiet-link {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        color: var(--cream-faint); text-decoration: none;
+        font-size: 0.75rem; letter-spacing: 0.24em; text-transform: uppercase;
+        min-height: 2.75rem;
+      }
+      .quiet-link span { border-bottom: 1px solid var(--line); padding-bottom: 0.15rem; transition: border-color 0.3s ease, color 0.3s ease; }
+      .quiet-link:hover { color: var(--gold-hot); }
+      .quiet-link:hover span { border-color: var(--gold); }
+
+      /* ---------- header ---------- */
+      .site-head {
+        position: sticky; top: 0; z-index: 50;
+        background: linear-gradient(to bottom, rgb(5 8 15 / 0.92), rgb(5 8 15 / 0.72));
+        backdrop-filter: blur(10px) saturate(1.2);
+        -webkit-backdrop-filter: blur(10px) saturate(1.2);
+        border-bottom: 1px solid rgb(224 180 90 / 0.12);
+      }
+      .site-head .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4.25rem; }
+      .mark {
+        display: inline-flex; align-items: center; gap: 0.7rem;
+        color: var(--gold); text-decoration: none;
+        font-size: 0.68rem; font-weight: 500; letter-spacing: 0.34em; text-transform: uppercase;
+        min-height: 2.75rem;
+        transition: color 0.4s ease, text-shadow 0.4s ease;
+      }
+      .mark svg { width: 1.35rem; height: 1.35rem; flex: none; }
+      .mark:hover { color: var(--gold-hot); text-shadow: 0 0 12px rgb(243 201 122 / 0.6); }
+      .nav { display: flex; align-items: center; gap: clamp(0.75rem, 2vw, 1.75rem); }
+      .nav ul { display: flex; gap: clamp(0.75rem, 2vw, 1.75rem); list-style: none; margin: 0; padding: 0; }
+      .nav ul a {
+        color: var(--cream-dim); text-decoration: none; font-size: 0.85rem; font-weight: 400;
+        display: inline-flex; min-height: 2.75rem; align-items: center;
+      }
+      .nav ul a:hover { color: var(--gold-hot); }
+      .nav .btn { min-height: 2.5rem; padding: 0 1.1rem; font-size: 0.68rem; }
+      @media (max-width: 980px) { .nav ul { display: none; } }
+
+      /* ---------- footer ---------- */
+      .site-foot { padding-block: 2.5rem 3rem; border-top: 1px solid rgb(224 180 90 / 0.12); }
+      .site-foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; }
+      .site-foot ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; }
+      .site-foot li { display: flex; align-items: center; min-height: 2.75rem; font-size: 0.8rem; letter-spacing: 0.08em; color: var(--cream-faint); }
+      .site-foot li + li::before { content: "·"; margin-right: 1.5rem; color: var(--gold); }
+      .site-foot a { color: var(--cream-faint); text-decoration: none; border-bottom: 1px solid var(--line); display: inline-block; padding-block: 0.1rem; }
+      .site-foot a:hover { color: var(--gold-hot); border-color: var(--gold); }
+      .foot-mark svg { width: 1.5rem; height: 1.5rem; opacity: 0.8; }
+      @media (max-width: 560px) {
+        .site-foot ul { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+        .site-foot li + li::before { content: none; }
+      }
+
+      .btn-gold { position: relative; overflow: hidden; }
+      .btn-gold::after {
+        content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+        background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.45), transparent);
+        transform: skewX(-18deg); transition: left 0.7s ease;
+      }
+      .btn-gold:hover::after { left: 120%; }
+
+      /* ---------- plain pages (privacy, terms, 404) ---------- */
+      .plain { padding-block: clamp(3.5rem, 8vw, 6rem) clamp(4.5rem, 10vw, 7rem); position: relative; overflow: hidden; overflow: clip; }
+      .plain > .wrap { position: relative; z-index: 1; max-width: 50rem; }
+      .plain .corner { position: absolute; top: 0; right: 0; pointer-events: none; width: min(46vw, 520px); height: auto; opacity: 0.4; }
+      .plain h1 { font-size: clamp(2.6rem, 5.4vw, 4rem); line-height: 1.02; margin-bottom: 1rem; }
+      .plain h2 { font-size: clamp(1.6rem, 2.6vw, 2rem); line-height: 1.15; margin: 2.5rem 0 0.75rem; }
+      .plain p, .plain li { color: var(--cream-dim); }
+      .plain ul { padding-left: 1.25rem; margin: 0 0 1.1em; }
+      .plain li { margin-bottom: 0.4rem; }
+      .plain .effective { font-family: var(--serif); font-style: italic; font-size: 1.15rem; color: var(--gold-hot); }
+      .plain .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.5rem; margin-top: 2rem; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition-duration: 0.01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="sigil" viewBox="0 0 40 40">
+          <path d="M6.1 23.44L10.11 19.66M10.11 19.66L18.55 17.4M18.55 17.4L27.68 17.3M27.68 17.3L33.9 19.58M18.36 2.6L10.11 19.66M18.36 2.6L18.55 17.4M18.36 2.6L27.68 17.3M21.85 37.4L33.9 19.58M21.85 37.4L6.1 23.44M21.85 37.4L10.11 19.66M21.85 37.4L18.55 17.4M21.85 37.4L27.68 17.3" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" opacity="0.4" />
+          <path d="M19.54 14.32L25.41 19.94M20.93 28.16L25.41 19.94M19.54 14.32L26.4 21.49M20.93 28.16L26.4 21.49M19.54 14.32L23.65 23.21M20.93 28.16L23.65 23.21M19.54 14.32L18.6 23.92M20.93 28.16L18.6 23.92M19.54 14.32L14.72 23.13M20.93 28.16L14.72 23.13M19.54 14.32L14.37 21.46M20.93 28.16L14.37 21.46M19.54 14.32L17.29 19.96M20.93 28.16L17.29 19.96M19.54 14.32L21.69 19.36M20.93 28.16L21.69 19.36" fill="none" stroke="currentColor" stroke-width="0.5" stroke-linecap="round" opacity="0.55" />
+          <path d="M33.9 19.58L32.84 23.72M32.84 23.72L22.66 27.21M22.66 27.21L10.55 26.93M10.55 26.93L6.1 23.44M18.36 2.6L33.9 19.58M18.36 2.6L32.84 23.72M18.36 2.6L22.66 27.21M18.36 2.6L10.55 26.93M18.36 2.6L6.1 23.44M21.85 37.4L32.84 23.72M21.85 37.4L22.66 27.21M21.85 37.4L10.55 26.93" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="20.25" cy="21.47" r="3.4" fill="#7ebaff" fill-opacity="0.3" /><circle cx="20.25" cy="21.47" r="1.5" fill="#e4f1ff" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-head">
+      <div class="wrap">
+        <a class="mark" href="../" aria-label="Kyle Hovance, home">
+          <svg aria-hidden="true" focusable="false"><use href="#sigil" /></svg>
+          Kyle Hovance
+        </a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+            <li><a href="../#what-we-do">What we do</a></li>
+            <li><a href="../#a-la-carte">À la carte</a></li>
+            <li><a href="../#how-we-work">How we work</a></li>
+            <li><a href="../#case-studies">Case studies</a></li>
+            <li><a href="../#questions">Questions</a></li>
+          </ul>
+          <a class="btn btn-gold" href="mailto:kyle@vancedcorp.com?subject=Talk%20to%20Kyle">Talk to Kyle</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="plain">
+        <svg class="corner" viewBox="0 0 520 300" aria-hidden="true" focusable="false">
+          <g fill="none" stroke="#e0b45a" stroke-width="1">
+            <path d="M520 38 H372 L340 70 H214 L190 94 H120" opacity="0.5" />
+            <path d="M520 62 H392 L360 94 H262" opacity="0.32" />
+            <path d="M444 0 V24 L420 48 V132 L396 156 H330" opacity="0.38" />
+            <path d="M486 0 V96 L462 120 V214 L438 238 H404" opacity="0.26" />
+          </g>
+          <g fill="#05080f" stroke="#e0b45a" stroke-width="1">
+            <circle cx="120" cy="94" r="3" opacity="0.8" /><circle cx="262" cy="94" r="3" opacity="0.6" />
+            <circle cx="330" cy="156" r="3" opacity="0.7" /><circle cx="404" cy="238" r="3" opacity="0.5" />
+          </g>
+        </svg>
+      <div class="wrap">
+        <p class="kicker">Privacy</p>
+        <h1>Privacy policy</h1>
+        <p class="effective">Effective [[KYLE: effective date]]</p>
+        <p>This site belongs to [[KYLE: legal entity name]] (“Vanced”, “we”, “us”). This page says, in plain English, what happens to information about you when you visit it or write to us.</p>
+
+        <h2>The short version</h2>
+        <ul>
+          <li>This site sets no cookies.</li>
+          <li>It runs no analytics, no tracking, no advertising and no third-party scripts.</li>
+          <li>If you email us, we use your email to reply and to do the work you ask for. We never sell it.</li>
+        </ul>
+
+        <h2>When you visit</h2>
+        <p>The site is static pages, hosted on GitHub Pages. Like any web host, GitHub processes standard server logs when you load a page, including your IP address, and may keep them for security purposes. GitHub handles that information under its own <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">privacy statement</a>. We don’t receive those logs and we don’t use them.</p>
+        <p>The fonts, images and video are served from this site itself, so loading a page makes no requests to font services or any other third party. The site doesn’t store anything in your browser.</p>
+        <p>Some pages link to other sites, such as our profiles on X and GitHub. If you follow a link, that site’s own privacy policy applies.</p>
+
+        <h2>When you email us</h2>
+        <p>If you write to <a href="mailto:kyle@vancedcorp.com">kyle@vancedcorp.com</a>, we receive your email address, your name if you include it, and whatever you choose to tell us. We use it only to reply to you and, if we work together, to provide our services. We keep it for as long as we need it for that, and for the business records the law requires us to keep. We don’t sell it, rent it, or share it for anyone’s marketing.</p>
+        <p>Your email passes through our email provider, which stores it on our behalf. If we work together, what happens to your business data is set out in our written agreement with you, not on this page.</p>
+
+        <h2>Your choices</h2>
+        <p>You can ask us what information we hold about you, ask us to correct it, or ask us to delete it. Email <a href="mailto:kyle@vancedcorp.com">kyle@vancedcorp.com</a> and we’ll answer. Depending on where you live, you may have further rights under local law; we’ll honour them.</p>
+
+        <h2>Children</h2>
+        <p>This site is for businesses. It isn’t aimed at children, and we don’t knowingly collect information from anyone under 16. If you think a child has sent us personal information, tell us and we’ll delete it.</p>
+
+        <h2>Changes</h2>
+        <p>If we change this policy, we’ll update this page and the effective date at the top. If we ever start using cookies or analytics, this page will say so before they go live.</p>
+
+        <h2>Contact</h2>
+        <p>Questions about privacy: <a href="mailto:kyle@vancedcorp.com">kyle@vancedcorp.com</a>.</p>
+      </div>
+    </main>
+
+    <footer class="site-foot">
+      <div class="wrap">
+        <ul>
+          <li>© 2026 Vanced</li>
+          <li>Built by Kyle Hovance and The Swarm</li>
+          <li><a href="../for-the-swarm/">Our story</a></li>
+          <li>Art created with Grok Imagine</li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><a href="../terms/">Terms</a></li>
+        </ul>
+        <span class="foot-mark" aria-hidden="true"><svg style="color:#e0b45a"><use href="#sigil" /></svg></span>
+      </div>
+    </footer>
+  </body>
+</html>

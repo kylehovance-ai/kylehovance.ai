@@ -1,0 +1,4 @@
+Contact: mailto:kyle@vancedcorp.com
+Expires: 2027-12-07T00:00:00Z
+Preferred-Languages: en
+Canonical: https://kylehovance.ai/.well-known/security.txt
