@@ -2605,6 +2605,7 @@
           const on = es[es.length - 1].isIntersecting;
           if (on === seen) return;
           seen = on;
+          layer.style.willChange = on ? "transform" : "";
           if (on) { addEventListener("scroll", queue, { passive: true }); addEventListener("resize", queue); queue(); if (touch) setTimeout(() => ripple().then((g) => g && g.drop(0, 0, 0.9, 0.589, 0.225)), 700); }
           else { removeEventListener("scroll", queue); removeEventListener("resize", queue); }
         }, { rootMargin: "60px 0px" }).observe(frame);
