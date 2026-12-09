@@ -153,15 +153,18 @@ float glints(vec2 p){
   return smoothstep(0.32, 0.0, length(f - o * 0.5)) * smoothstep(0.86, 1.0, h);
 }
 vec3 lid(vec3 c, vec2 uv, vec2 e){
-  /* the owl's lids come down from above: the feathers just over the eye, drawn down over it */
-  vec2 q = (uv - e) / vec2(0.0145, 0.0125);
+  /* the owl's lids come down from above (uv and e run downward here): the feathers over the eye, softly, with a dark edge */
+  vec2 q = (uv - e) / vec2(0.015, 0.0132);
   float r = dot(q, q);
   if (r > 1.0 || uBlink <= 0.0) return c;
-  float line = 1.0 - 2.0 * uBlink;
-  if (q.y < line) return c;
-  vec3 f = texture2D(tPic, vec2(uv.x, e.y + 0.0175)).rgb * 0.82;
-  float k = smoothstep(0.0, 0.25, q.y - line) * (1.0 - smoothstep(0.8, 1.0, r));
-  return mix(c, f, k);
+  float line = -1.0 + 2.0 * uBlink, below = line - q.y;
+  if (below < 0.0) return c;
+  vec2 E = vec2(e.x, 1.0 - e.y);
+  vec3 sl = texture2D(tPic, E + vec2(-0.024, 0.004), 3.5).rgb, sr = texture2D(tPic, E + vec2(0.024, 0.004), 3.5).rgb;
+  vec3 st = texture2D(tPic, E + vec2(0.0, 0.026), 3.5).rgb;
+  vec3 f = mix(mix(sl, sr, smoothstep(-1.0, 1.0, q.x)), st, 0.45 - 0.3 * q.y) * 0.92;
+  f *= mix(0.5, 1.0, smoothstep(0.0, 0.4, below));
+  return mix(c, f, smoothstep(0.0, 0.1, below) * (1.0 - smoothstep(0.55, 1.0, r)));
 }
 void main(){
   vec2 uv = vUv, p = vec2(uv.x, 1.0 - uv.y);
@@ -547,7 +550,7 @@ export function createRoom(THREE, o) {
     /* Archimedes blinks, every few seconds */
     if (o.freezeAt == null && clock - lastBlink > nextBlink && tau > T_REST - 1) { lastBlink = clock; nextBlink = 4 + R() * 5; }
     const ba = clock - lastBlink;
-    picU.uBlink.value = lastBlink > 0 && ba < 0.32 ? Math.sin(Math.PI * ba / 0.32) : 0;
+    picU.uBlink.value = lastBlink > 0 && ba < 0.34 ? 0.8 * Math.sin(Math.PI * ba / 0.34) : 0;
 
     /* the eye drifts, and leans toward the pointer */
     const f = 1 - Math.exp(-dt * 2.2);
