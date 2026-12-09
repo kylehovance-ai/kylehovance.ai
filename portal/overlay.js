@@ -26,7 +26,6 @@ function styles() {
 const MARKUP = `
 <canvas class="portal-canvas" aria-hidden="true"></canvas>
 <svg class="arrive-crystal" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><use href="#crystal-8" /></svg>
-<div class="arrive-crystal-live" aria-hidden="true"><canvas></canvas></div>
 <div class="portal-vignette" aria-hidden="true"></div>
 <div class="portal-ember" aria-hidden="true"></div>
 <div class="portal-flash" aria-hidden="true"></div>
@@ -58,8 +57,7 @@ function build(o) {
   const qs = new URLSearchParams(win.location.search);
   const media = (q) => { try { return win.matchMedia(q).matches; } catch (e) { return false; } };
   const coarse = media("(pointer: coarse)");
-  let journey = null, arrived = false, closed = false, timer = 0, live = null, liveTimer = 0;
-  const liveEl = $(".arrive-crystal-live");
+  let journey = null, arrived = false, closed = false, timer = 0;
 
   /* everything behind the dialog goes quiet while it is open */
   const hushed = [];
@@ -85,25 +83,6 @@ function build(o) {
       root.appendChild(tag);
     }
   }
-  function placeLive() {
-    if (!journey || !journey.crystalRect) return false;
-    const c = journey.crystalRect(), size = Math.round(c.unit * 4);
-    if (!(size > 40)) return false;
-    Object.assign(liveEl.style, { left: Math.round(c.x - size / 2) + "px", top: Math.round(c.y - size / 2) + "px",
-      width: size + "px", height: size + "px", marginLeft: "0" });
-    return true;
-  }
-  function goLive() {
-    if (closed || live) return;
-    import(here("./crystal.js")).then((m) => {
-      if (closed || live) return;
-      placeLive();
-      live = m.mountCrystal(liveEl);
-      void liveEl.offsetWidth;
-      root.classList.add("has-live-crystal");
-      if (journey && journey.fadeCrystal) journey.fadeCrystal(0.9);
-    }).catch((e) => { try { console.info("[portal] live crystal unavailable:", e && e.message); } catch (x) {} });
-  }
   function arrive() {
     if (arrived || closed) return;
     arrived = true;
@@ -114,8 +93,7 @@ function build(o) {
     root.classList.add("is-arrived");
     void arriveEl.offsetWidth;
     arriveEl.classList.add("is-in");
-    /* the hero's own crystal takes over: same form, same slow turn, leaning toward the mouse */
-    liveTimer = setTimeout(goLive, journey ? 500 : 0);
+    /* the swarm stays as the crystal it became (Kyle: the swarm morphs into different objects); the home page keeps its own */
     /* focus goes into the form; on touch screens it goes to the form's heading, so the keyboard doesn't cover the arrival */
     if (coarse) title.focus({ preventScroll: true }); else form.focusFirst();
   }
@@ -161,8 +139,7 @@ function build(o) {
   function teardown() {
     if (closed) return;
     closed = true;
-    clearTimeout(timer); clearTimeout(liveTimer);
-    if (live) { try { live.destroy(); } catch (e) {} live = null; }
+    clearTimeout(timer);
     if (journey) { try { journey.dispose(); } catch (e) {} journey = null; }
     d.removeEventListener("keydown", onKey, true);
     root.removeEventListener("pointerdown", onPointer, true);
@@ -208,7 +185,7 @@ function build(o) {
   function onClick(ev) {
     if (Date.now() < swallowUntil) { ev.preventDefault(); ev.stopPropagation(); swallowUntil = 0; }
   }
-  function onResize() { if (journey) { journey.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); if (live) placeLive(); } }
+  function onResize() { if (journey) { journey.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); } }
 
   d.addEventListener("keydown", onKey, true);
   win.addEventListener("resize", onResize);
