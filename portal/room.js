@@ -145,6 +145,13 @@ uniform vec3 uGold;
 varying vec2 vUv; varying vec3 vM;
 ${NOISE}
 float lum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+/* glints: a few round points of light, one at most in each small cell */
+float glints(vec2 p){
+  vec2 g = p * 260.0, i = floor(g), f = fract(g) - 0.5;
+  float h = hash(i);
+  vec2 o = vec2(hash(i + 7.1), hash(i + 3.3)) - 0.5;
+  return smoothstep(0.32, 0.0, length(f - o * 0.5)) * smoothstep(0.86, 1.0, h);
+}
 vec3 lid(vec3 c, vec2 uv, vec2 e){
   /* the owl's lids come down from above: the feathers just over the eye, drawn down over it */
   vec2 q = (uv - e) / vec2(0.0145, 0.0125);
@@ -183,8 +190,8 @@ void main(){
   c *= mix(1.0, uDimC, cm);
   /* a ring of light, sent out from his hand */
   if (uPulseAge >= 0.0) {
-    float ring = exp(-pow((d - uPulseAge * 0.55) * 16.0, 2.0)) * exp(-uPulseAge * 1.1);
-    c += uGold * ring * (gold * 3.0 + 0.05 + 0.08 * robe);
+    float ring = exp(-pow((d - uPulseAge * 0.6) * 48.0, 2.0)) * exp(-uPulseAge * 0.9);
+    c += uGold * ring * (gold * 4.0 + 0.012) + vec3(1.0, 0.86, 0.6) * ring * 2.2 * glints(p);
   }
   /* the room develops out from his palm, behind the motes */
   float n = n2(p * 11.0) * 0.7 + n2(p * 29.0) * 0.3;
@@ -192,8 +199,7 @@ void main(){
   float rv = 1.0 - smoothstep(uRev - 0.18, uRev, dd);
   /* its edge is a line of sparks */
   float rim = exp(-pow((dd - uRev + 0.035) * 42.0, 2.0)) * step(0.0, uRev) * (1.0 - smoothstep(1.1, 1.35, uRev));
-  float spark = pow(hash(floor(p * 380.0)), 14.0);
-  c += vec3(1.0, 0.86, 0.6) * rim * (0.05 + 3.0 * spark);
+  c += vec3(1.0, 0.86, 0.6) * rim * (0.05 + 2.6 * glints(p));
   /* and the picture's own edges dissolve into the night */
   vec2 e = min(vUv, 1.0 - vUv) + (n - 0.5) * 0.035;
   float a = smoothstep(0.0, 0.075, e.x) * smoothstep(0.0, 0.075, e.y);
@@ -565,7 +571,7 @@ export function createRoom(THREE, o) {
 
   let raf = 0, last = 0, frames = 0, acc = 0, slow = 0;
   function adapt(gap) {
-    if (gap > 400) return;
+    if (gap > 400 || tau > T_REST + 1) return;      /* judged while the swarm moves, its heaviest part */
     frames++; acc += gap;
     if (acc < 600) return;
     const fps = 1000 * frames / acc; frames = 0; acc = 0;
@@ -577,10 +583,13 @@ export function createRoom(THREE, o) {
     else if (bloomOn) bloomOn = false;
     else if (i > 0) { dpr = DPR_STEPS[0]; sizes(); }
   }
+  /* at rest, with the pointer still, a calmer rate: the room only breathes */
+  let moved = -9;
   function tick(now) {
     if (dead) return;
     raf = requestAnimationFrame(tick);
     const gap = now - last;
+    if (tau > T_REST + 1 && clock - moved > 2 && gap < 30) return;
     last = now;
     step(Math.min(0.05, gap / 1000));
     adapt(gap);
@@ -602,8 +611,8 @@ export function createRoom(THREE, o) {
     /* straight to the room at rest */
     skip() { if (o.freezeAt == null && tau < T_REST) { const d = T_REST - tau; tau += d; clock += d; } },
     /* the pointer, from -1 to 1 across the screen */
-    pointer(x, y) { aim.x = clamp(x, -1, 1); aim.y = clamp(y, -1, 1); },
-    pulse() { if (tau > 2.5 && clock - pulseAt > 0.6) pulseAt = clock; },
+    pointer(x, y) { aim.x = clamp(x, -1, 1); aim.y = clamp(y, -1, 1); moved = clock; },
+    pulse() { if (tau > 2.5 && clock - pulseAt > 0.6) { pulseAt = clock; moved = clock; } },
     resize(w, h) { W = w; H = h; layout(); },
     dispose() {
       if (dead) return;
