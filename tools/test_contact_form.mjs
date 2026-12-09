@@ -94,3 +94,56 @@ test("the journey runs start to finish without a browser (fake renderer)", async
   assert.ok(k.time > J.T_FORM);
   k.dispose();
 });
+
+test("the room's relief: the sky is far, then the shelves, the wizard, the owl, and his hand and the crystal nearest", async () => {
+  const R = await import("../portal/room.js");
+  const rel = R.buildRelief(128);
+  const at = (x, y) => rel.depth[Math.floor(y * 128) * 128 + Math.floor(x * 128)];
+  const sky = at(0.7, 0.08), shelf = at(0.08, 0.5), robe = at(0.5, 0.62), owl = at(0.3, 0.45), hand = at(0.6, 0.94), gem = at(0.589, 0.775);
+  assert.ok(sky < 0.05, "sky " + sky);
+  assert.ok(sky < shelf && shelf < robe && robe < owl && owl < hand && hand <= gem + 0.02, [sky, shelf, robe, owl, hand, gem].join(" "));
+  assert.ok(rel.robe[Math.floor(0.62 * 128) * 128 + 64] > 0.9 && rel.sky[Math.floor(0.08 * 128) * 128 + 90] > 0.9, "the robe and sky masks");
+  /* from the resting eye the relief is exactly the flat picture: each place lies on its own ray */
+  for (const [x, y] of [[0.1, 0.1], [0.589, 0.775], [0.3, 0.4], [0.95, 0.9]]) {
+    const p = R.placeOf(rel, x, y, [0, 0, 0]), D = 3.2;
+    const sx = p[0] * D / (D - p[2]), sy = p[1] * D / (D - p[2]);
+    assert.ok(Math.abs(sx - (x * 2 - 1)) < 1e-9 && Math.abs(sy - (1 - y * 2)) < 1e-9, `${x},${y}`);
+  }
+});
+
+test("the room runs start to rest without a browser (fake renderer), and skips, resizes and disposes", async () => {
+  const THREE = await import("../vendor/three.module.min.js");
+  const R = await import("../portal/room.js");
+  let renders = 0, passes = 0, bad = 0;
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, setRenderTarget() {}, clear() {}, dispose() {},
+    capabilities: { isWebGL2: true }, extensions: { has: () => true },
+    render(scene, cam) {
+      if (!cam.isPerspectiveCamera) { passes++; return; }
+      renders++;
+      scene.traverse((o) => { if (o.material && o.material.uniforms) for (const u of Object.values(o.material.uniforms)) {
+        const v = u.value;
+        if (typeof v === "number" && !Number.isFinite(v)) bad++;
+        if (v && v.isVector3) for (const c of [v.x, v.y, v.z]) if (!Number.isFinite(c)) bad++;
+      } });
+      for (const v of cam.projectionMatrix.elements.concat(cam.matrixWorld.elements)) if (!Number.isFinite(v)) bad++;
+    } };
+  /* a small picture: a dark sky over a gold middle */
+  const n = 32, data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) { const g = (i / n) > n / 2; data.set(g ? [200, 160, 80, 255] : [10, 14, 40, 255], i * 4); }
+  const pixels = { width: n, height: n, data };
+  const room = R.createRoom(THREE, { renderer, width: 1280, height: 800, dpr: 2, pixels, from: { x: 400, y: 300, unit: 120 }, jt: 6 });
+  for (let i = 0; i < 60 * 6; i++) room.step(1 / 60);
+  assert.equal(renders, 360);
+  assert.ok(passes >= 360 * 2, "the light chain runs every frame");
+  assert.equal(bad, 0, "no NaN in any uniform or camera");
+  assert.ok(room.time > R.T_REST);
+  room.pointer(0.8, -0.5); room.pulse(); room.step(1 / 60);
+  room.resize(390, 844); room.step(1 / 60);
+  assert.equal(bad, 0, "still no NaN after pointer, pulse and resize");
+  room.dispose(); room.step(1 / 60);
+  assert.equal(renders, 362, "nothing renders after dispose");
+  const k = R.createRoom(THREE, { renderer, width: 800, height: 600, pixels });
+  k.step(0.016); k.skip(); k.step(0.016);
+  assert.ok(k.time >= R.T_REST, "skip goes straight to the room at rest");
+  k.dispose();
+});

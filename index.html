@@ -423,20 +423,40 @@
       .who-head { max-width: 46rem; margin-bottom: clamp(2rem, 4vw, 3rem); }
       .who-head h2 { margin-bottom: 0; }
       .who-head h2 em { display: block; }
-      .portrait {
-        margin: 0 0 clamp(3rem, 6vw, 4.75rem);
-        display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-        gap: clamp(2rem, 5vw, 4rem); align-items: center;
-      }
+      /* The portrait spans the page: a window into the room. JS moves the picture a little as it passes (parallax)
+         and ripples it under the pointer; a click steps inside (portal/door.js). Without JS it links to the picture. */
+      .portrait { margin: 0 0 clamp(3rem, 6vw, 4.75rem); }
       .frame {
         position: relative; border-radius: 4px; overflow: hidden;
-        aspect-ratio: 1 / 1;
+        aspect-ratio: 4 / 3; max-height: calc(100vh - 6.5rem); container-type: size;
         background: #070b18 url("merlyn-square-blur.jpg") center / cover no-repeat;
         box-shadow: 0 0 0 1px var(--line-strong), 0 40px 90px -40px rgb(0 0 0 / 0.85), 0 0 90px -30px rgb(224 180 90 / 0.3);
       }
-      .frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
-      .frame-open { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+      .frame-depth { position: absolute; left: 50%; top: 50%; width: 100%; width: max(100cqw, 100cqh); aspect-ratio: 1; transform: translate(-50%, -50%); }
+      .frame img, .frame-ripple { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+      .frame-ripple { opacity: 0; transition: opacity 0.35s ease; }
+      .frame-ripple.on { opacity: 1; }
+      .frame-open { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
       .frame-open:focus-visible { outline: 2px solid var(--gold); outline-offset: -6px; }
+      .frame-ask {
+        position: absolute; left: clamp(1.1rem, 2.6vw, 1.9rem); bottom: clamp(1.1rem, 2.6vw, 1.8rem);
+        display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.5rem 1rem 0.5rem 0.65rem;
+        border: 1px solid rgb(243 201 122 / 0.34); border-radius: 999px; background: rgb(5 8 15 / 0.5);
+        -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+        font-family: var(--sans); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.28em; text-transform: uppercase;
+        color: var(--cream); opacity: 0.85; transition: opacity 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+      }
+      .frame-ask svg { width: 1.35rem; height: 1.35rem; flex: none; }
+      .frame-open:hover .frame-ask, .frame-open:focus-visible .frame-ask { opacity: 1; border-color: var(--gold-hot); box-shadow: 0 0 26px -6px rgb(243 201 122 / 0.55); }
+      .frame-full {
+        position: absolute; top: clamp(0.9rem, 2vw, 1.4rem); right: clamp(0.9rem, 2vw, 1.4rem); z-index: 3;
+        display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0;
+        border: 1px solid rgb(243 201 122 / 0.3); border-radius: 50%; background: rgb(5 8 15 / 0.5); color: var(--cream);
+        cursor: zoom-in; opacity: 0.7; transition: opacity 0.3s ease, border-color 0.3s ease;
+      }
+      .frame-full svg { width: 1.1rem; height: 1.1rem; }
+      .frame-full:hover, .frame-full:focus-visible { opacity: 1; border-color: var(--gold-hot); }
+      .frame-full:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
       .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; }
       .viewer[open] { display: grid; place-items: center; }
       .viewer::backdrop { background: rgb(4 6 14 / 0.94); }
@@ -459,7 +479,7 @@
       .glint.s3 { animation-delay: -3.1s; animation-duration: 4.2s; }
       .glint.s4 { animation-delay: -2.3s; animation-duration: 7.3s; }
       @keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.15); } }
-      .portrait-cap { display: grid; grid-template-columns: 1fr; gap: 1.75rem; align-items: start; }
+      .portrait-cap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(1.75rem, 5vw, 4rem); align-items: start; margin-top: clamp(1.5rem, 3vw, 2.25rem); }
       .portrait-cap p { margin: 0; color: var(--cream-dim); }
       .portrait-cap .cap-title {
         display: block; margin-bottom: 0.35rem;
@@ -492,10 +512,12 @@
       @media (max-width: 860px) {
         .who-grid { grid-template-columns: 1fr; gap: 0; }
         .who-copy .wake { margin: 2rem 0 2rem; }
-        .portrait { grid-template-columns: 1fr; gap: 1.5rem; }
+        .portrait-cap { grid-template-columns: 1fr; }
       }
       @media (max-width: 700px) {
         .frame::after { inset: 7px; }
+        .frame { aspect-ratio: 4 / 5; max-height: none; }
+        .frame-ask { top: 0.9rem; bottom: auto; left: 0.9rem; padding: 0.4rem 0.8rem 0.4rem 0.5rem; font-size: 0.62rem; }
       }
 
       /* ---------- offers ---------- */
@@ -1312,12 +1334,15 @@
 
           <figure class="portrait">
             <div class="frame">
-              <button type="button" class="frame-open" aria-haspopup="dialog" aria-label="View the portrait full size"></button>
-              <picture>
-                <source type="image/avif" srcset="merlyn-square.avif" />
-                <img src="merlyn-square.jpg" width="1408" height="1408" loading="lazy" decoding="async"
-                    alt="A wizard in a tall hat and a robe of indigo cloth traced with gold circuitry and stars. Where his eyes should be is a field of stars. An owl with amber eyes sits on his shoulder, and a small golden lattice of light floats above his open hand. Behind him, tall shelves of old books stand under a night sky full of nebulae." />
-              </picture>
+              <div class="frame-depth">
+                <picture>
+                  <source type="image/avif" srcset="merlyn-square.avif" />
+                  <img src="merlyn-square.jpg" width="1408" height="1408" loading="lazy" decoding="async"
+                      alt="A wizard in a tall hat and a robe of indigo cloth traced with gold circuitry and stars. Where his eyes should be is a field of stars. An owl with amber eyes sits on his shoulder, and a small golden lattice of light floats above his open hand. Behind him, tall shelves of old books stand under a night sky full of nebulae." />
+                </picture>
+              </div>
+              <a class="frame-open" href="merlyn-square.jpg" aria-label="Step inside the portrait"><span class="frame-ask" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false"><use href="#sigil" /></svg>Step inside</span></a>
+              <button type="button" class="frame-full" aria-haspopup="dialog" aria-label="View the portrait full size"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg></button>
             </div>
             <figcaption class="portrait-cap">
               <p><strong class="cap-title">Merlyn and Archimedes: a self-portrait.</strong> We asked the team to draw themselves, with no boundaries. Merlyn wrote the picture as a prompt, and this is what came back from Grok Imagine.</p>
@@ -2527,13 +2552,141 @@
       })();
     </script>
     <script>
+      /* The portrait. The corner button opens the picture full size. While the portrait is on screen it drifts a
+         little as it passes (parallax), and a pointer over it leaves ripples, drawn by a tiny WebGL shader made only
+         when a pointer first arrives (on touch screens, one ripple when it scrolls in, as an invitation). A click
+         steps inside: portal/door.js, the journey and three.js are fetched only then. With reduced motion there is no
+         movement at all, and the click opens the full-size picture, as it does without WebGL or if anything fails. */
       (() => {
-        const v = document.getElementById("portrait-viewer"), open = document.querySelector(".frame-open");
-        if (!v || !open || !v.showModal) return;
-        const img = v.querySelector("img");
-        open.addEventListener("click", () => { if (!img.src) img.src = img.dataset.src; v.showModal(); });
-        v.addEventListener("click", () => v.close());
-        v.addEventListener("close", () => open.focus());
+        const v = document.getElementById("portrait-viewer"), frame = document.querySelector(".portrait .frame");
+        if (!frame) return;
+        const layer = frame.querySelector(".frame-depth"), pic = layer.querySelector("img");
+        const door = frame.querySelector(".frame-open"), fullBtn = frame.querySelector(".frame-full");
+        const big = v && v.querySelector("img");
+        let opener = fullBtn;
+        const full = (from) => {
+          if (!v || !v.showModal) { location.href = door.href; return; }
+          opener = from || fullBtn;
+          if (!big.src) big.src = big.dataset.src;
+          if (!v.open) v.showModal();
+        };
+        if (v) { v.addEventListener("click", () => v.close()); v.addEventListener("close", () => opener.focus()); }
+        fullBtn.addEventListener("click", () => full(fullBtn));
+        const mq = (q) => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+        const still = mq("(prefers-reduced-motion: reduce)"), touch = mq("(pointer: coarse)");
+        const gl3d = !!(window.WebGL2RenderingContext || window.WebGLRenderingContext) && !(navigator.connection && navigator.connection.saveData);
+        let rip = null;
+        door.addEventListener("click", (ev) => {
+          if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+          ev.preventDefault();
+          if (still || !gl3d) return full(door);
+          const r = frame.getBoundingClientRect(), kb = !ev.detail;
+          const x = kb ? r.left + r.width / 2 : ev.clientX, y = kb ? r.top + r.height / 2 : ev.clientY;
+          if (rip) rip.drop(x, y, 1.8);
+          import("./portal/door.js")
+            .then((m) => m.open({ origin: door, x, y, img: pic, fallback: () => full(door) }))
+            .catch(() => full(door));
+        });
+        if (still || !window.IntersectionObserver) return;
+
+        /* parallax: the picture, a little larger than its window, moves more slowly than the page, and leans away
+           from the pointer */
+        let seen = false, queued = 0, nx = 0, ny = 0;
+        const place = () => {
+          queued = 0;
+          const r = frame.getBoundingClientRect(), H = innerHeight;
+          const s = Math.max(r.width, r.height) * (touch ? 1.1 : 1.05), ox = (s - r.width) / 2, oy = (s - r.height) / 2;
+          const p = Math.max(-1, Math.min(1, (r.top + r.height / 2 - H / 2) / (H / 2 + r.height / 2)));
+          const sc = s / layer.offsetWidth;
+          layer.style.transform = "translate(-50%,-50%) translate3d(" + (-nx * ox * 0.7).toFixed(1) + "px," + (-p * oy * 0.55 - oy * 0.3 - ny * oy * 0.15).toFixed(1) + "px,0) scale(" + sc.toFixed(4) + ")";
+        };
+        const queue = () => { if (!queued) queued = requestAnimationFrame(place); };
+        new IntersectionObserver((es) => {
+          const on = es[es.length - 1].isIntersecting;
+          if (on === seen) return;
+          seen = on;
+          if (on) { addEventListener("scroll", queue, { passive: true }); addEventListener("resize", queue); queue(); if (touch) setTimeout(() => ripple().then((g) => g && g.drop(0, 0, 0.9, 0.589, 0.225)), 700); }
+          else { removeEventListener("scroll", queue); removeEventListener("resize", queue); }
+        }, { rootMargin: "60px 0px" }).observe(frame);
+        frame.addEventListener("pointermove", (ev) => {
+          if (ev.pointerType !== "mouse") return;
+          const r = frame.getBoundingClientRect();
+          nx = (ev.clientX - r.left) / r.width * 2 - 1; ny = (ev.clientY - r.top) / r.height * 2 - 1;
+          queue();
+          ripple().then((g) => g && g.move(ev.clientX, ev.clientY));
+        }, { passive: true });
+        frame.addEventListener("pointerleave", () => { nx = ny = 0; queue(); });
+
+        /* the ripple: the picture as a texture, displaced by rings that spread and fade (eight at most) */
+        let made = null;
+        function ripple() {
+          if (made) return made;
+          return (made = (pic.complete ? Promise.resolve() : pic.decode()).then(() => {
+            const cv = document.createElement("canvas"), o = { alpha: true, antialias: false, premultipliedAlpha: true };
+            const g = cv.getContext("webgl2", o) || cv.getContext("webgl", o);
+            if (!g) return null;
+            const sh = (t, src) => { const x = g.createShader(t); g.shaderSource(x, src); g.compileShader(x); return x; };
+            const pr = g.createProgram();
+            g.attachShader(pr, sh(g.VERTEX_SHADER, "attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}"));
+            g.attachShader(pr, sh(g.FRAGMENT_SHADER, "precision mediump float;uniform sampler2D t;uniform vec4 d[8];uniform float a;varying vec2 v;" +
+              "void main(){vec2 o=vec2(0.);float s=0.;for(int i=0;i<8;i++){vec4 q=d[i];vec2 p=v-q.xy;float r=length(p)+1e-4;float k=r-q.z*.3;" +
+              "float w=q.w*exp(-k*k*500.)*exp(-q.z*1.5)*sin(k*130.);o+=p/r*w;s+=w;}" +
+              "vec4 c=texture2D(t,v+o*.014);c.rgb+=vec3(.95,.78,.45)*max(s,0.)*.16;gl_FragColor=c*a;}"));
+            g.linkProgram(pr);
+            if (!g.getProgramParameter(pr, g.LINK_STATUS)) return null;
+            g.useProgram(pr);
+            g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+            g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+            g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+            g.bindTexture(g.TEXTURE_2D, g.createTexture());
+            g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
+            g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, pic);
+            const mip = !!window.WebGL2RenderingContext && g instanceof WebGL2RenderingContext;
+            if (mip) g.generateMipmap(g.TEXTURE_2D);
+            g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, mip ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR);
+            for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
+            const uD = g.getUniformLocation(pr, "d"), uA = g.getUniformLocation(pr, "a");
+            cv.className = "frame-ripple"; cv.setAttribute("aria-hidden", "true");
+            layer.appendChild(cv);
+            const D = new Float32Array(32);
+            let n = 0, born = [], run = 0, lx = -1, ly = -1, lt = 0;
+            const frameOf = () => {
+              const w = Math.min(1600, Math.round(layer.offsetWidth * Math.min(devicePixelRatio || 1, 2)));
+              if (cv.width !== w) { cv.width = cv.height = w; }
+              g.viewport(0, 0, w, w);
+            };
+            const tick = (now) => {
+              let live = false;
+              for (let i = 0; i < 8; i++) {
+                const age = born[i] == null ? 9 : (now - born[i]) / 1000;
+                D[i * 4 + 2] = age; if (age < 2.6) live = true;
+              }
+              if (!live || !seen || document.querySelector(".portal")) { run = 0; cv.classList.remove("on"); return; }
+              frameOf();
+              g.uniform4fv(uD, D); g.uniform1f(uA, 1);
+              g.drawArrays(g.TRIANGLES, 0, 3);
+              run = requestAnimationFrame(tick);
+            };
+            const api = {
+              /* a drop where the pointer is (or at u, v in the picture), of strength amp */
+              drop(x, y, amp, u, w) {
+                if (u == null) { const r = layer.getBoundingClientRect(); u = (x - r.left) / r.width; w = 1 - (y - r.top) / r.height; }
+                const i = n++ % 8;
+                D[i * 4] = u; D[i * 4 + 1] = w; D[i * 4 + 3] = amp; born[i] = performance.now();
+                cv.classList.add("on");
+                if (!run) run = requestAnimationFrame(tick);
+              },
+              move(x, y) {
+                const t = performance.now(), dx = x - lx, dy = y - ly, dd = Math.hypot(dx, dy);
+                if (lx < 0) { lx = x; ly = y; lt = t; return; }
+                if (dd < layer.offsetWidth * 0.045 && t - lt < 160) return;
+                api.drop(x, y, Math.min(1, 0.35 + dd / Math.max(1, t - lt) * 0.25));
+                lx = x; ly = y; lt = t;
+              },
+            };
+            return (rip = api);
+          }).catch(() => null));
+        }
       })();
     </script>
     <script>

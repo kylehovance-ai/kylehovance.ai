@@ -19,7 +19,7 @@ const TAU = Math.PI * 2, STEP = TAU / 8, HALF = TAU / 16;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a, b, k) => a + (b - a) * k;
-function rng(seed) {
+export function rng(seed) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6D2B79F5) >>> 0;
@@ -295,10 +295,10 @@ void main(){
 }`;
 
 /* ---------- the light chain ---------- */
-const QUAD_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+export const QUAD_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 /* The guard (the bowl's lesson): a NaN/Inf pixel, or a tiny hot sparkle in a half-float target, is spread by the
    bloom's chain into a flashing white square. Bad pixels become black; bright ones roll off softly above K. */
-const GUARD = `
+export const GUARD = `
 vec3 guard(vec3 c){
   #if __VERSION__ >= 300
   if (any(isnan(c)) || any(isinf(c))) return vec3(0.0);
@@ -310,7 +310,7 @@ vec3 guard(vec3 c){
   if (m > K) { float e = m - K; c *= (K + e / (1.0 + e / K)) / m; }
   return c;
 }`;
-const PRE_FS = `
+export const PRE_FS = `
 uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uThr;
 varying vec2 vUv;
 ${GUARD}
@@ -326,7 +326,7 @@ void main(){
   vec3 c = bright(vUv + vec2(-o.x, -o.y)) + bright(vUv + vec2(o.x, -o.y)) + bright(vUv + vec2(-o.x, o.y)) + bright(vUv + vec2(o.x, o.y));
   gl_FragColor = vec4(c * 0.25, 1.0);
 }`;
-const DOWN_FS = `
+export const DOWN_FS = `
 uniform sampler2D tSrc; uniform vec2 uTexel;
 varying vec2 vUv;
 void main(){
@@ -336,7 +336,7 @@ void main(){
   c += texture2D(tSrc, vUv + vec2(-o.x, o.y)).rgb + texture2D(tSrc, vUv + vec2(o.x, o.y)).rgb;
   gl_FragColor = vec4(c / 8.0, 1.0);
 }`;
-const UP_FS = `
+export const UP_FS = `
 uniform sampler2D tSrc; uniform vec2 uTexel;
 varying vec2 vUv;
 void main(){
@@ -347,7 +347,7 @@ void main(){
       + texture2D(tSrc, vUv + vec2(-o.x, -o.y)).rgb + texture2D(tSrc, vUv + vec2(o.x, -o.y)).rgb) * 2.0;
   gl_FragColor = vec4(c / 12.0, 1.0);
 }`;
-const FINISH_FS = `
+export const FINISH_FS = `
 uniform sampler2D tScene, tBloom; uniform float uBloom, uTime; uniform vec2 uRes;
 varying vec2 vUv;
 ${GUARD}
@@ -389,7 +389,7 @@ function crystalForm(V3) {
 }
 
 /* every mote's place on the crystal: most along its edges (by length and weight), a few on its nodes and heart */
-function formTargets(N, V3, R) {
+export function formTargets(N, V3, R) {
   const f = crystalForm(V3), out = new Float32Array(N * 4);
   const edges = [];
   let total = 0;
