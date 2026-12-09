@@ -57,31 +57,40 @@ test("the contact page carries the same form as the portal", () => {
 test("the journey runs start to finish without a browser (fake renderer)", async () => {
   const THREE = await import("../vendor/three.module.min.js");
   const J = await import("../portal/journey.js");
-  let renders = 0, arrivals = 0, maxFlash = 0, bad = 0;
-  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, dispose() {}, render(scene, cam) {
-    renders++;
-    scene.traverse((o) => { for (const v of [o.position.x, o.position.y, o.position.z, o.scale.x, o.quaternion.w]) if (!Number.isFinite(v)) bad++; });
-    for (const v of cam.projectionMatrix.elements) if (!Number.isFinite(v)) bad++;
-  } };
-  const j = J.createJourney(THREE, { renderer, width: 1280, height: 800, dpr: 2, origin: [0.6, 0.7],
-    onFlash: (v) => { assert.ok(v >= 0 && v <= 1.0001); maxFlash = Math.max(maxFlash, v); }, onArrive: () => arrivals++ });
+  let renders = 0, passes = 0, arrivals = 0, bad = 0;
+  /* a renderer with no GPU: it counts the scene's renders (and the light chain's passes) and checks every transform */
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, setRenderTarget() {}, clear() {}, dispose() {},
+    capabilities: { isWebGL2: true }, extensions: { has: () => true },
+    render(scene, cam) {
+      if (!cam.isPerspectiveCamera) { passes++; return; }
+      renders++;
+      scene.traverse((o) => { for (const v of [o.position.x, o.position.y, o.position.z, o.scale.x, o.quaternion.w]) if (!Number.isFinite(v)) bad++; });
+      for (const v of cam.projectionMatrix.elements) if (!Number.isFinite(v)) bad++;
+      for (const v of cam.matrixWorld.elements) if (!Number.isFinite(v)) bad++;
+    } };
+  const j = J.createJourney(THREE, { renderer, width: 1280, height: 800, dpr: 2, origin: [0.6, 0.7], onArrive: () => arrivals++ });
   for (let i = 0; i < 60 * 10; i++) j.step(1 / 60);
   assert.equal(renders, 600);
+  assert.ok(passes >= 600 * 2, "the light chain runs every frame");
   assert.equal(bad, 0, "no NaN in any transform");
   assert.equal(arrivals, 1);
-  assert.ok(maxFlash > 0.95, "the gate flashes");
   assert.ok(j.arrived && j.time > 9.9);
+  const r = j.crystalRect();
+  assert.ok(r.x > 0 && r.x < 1280 / 2 && r.y > 0 && r.y < 800 && r.unit > 20, "on a wide screen the crystal rests on the left");
   j.resize(390, 800); j.step(1 / 60);
+  const p = j.crystalRect();
+  assert.ok(Math.abs(p.x - 195) < 12 && p.y < 400, "on a narrow screen it rests at the top, centred (give or take its slow drift)");
   j.dispose(); j.step(1 / 60);
   assert.equal(renders, 601, "nothing renders after dispose");
-  /* distance is continuous and always forward; it ends at rest */
+  /* distance is continuous and always forward; it ends at rest, within the time before the form shows */
   let prev = -1;
   for (let t = 0; t <= 9; t += 0.01) { const s = J.distAt(t); assert.ok(s >= prev && s - prev < 1.2, "t=" + t); prev = s; }
-  assert.ok(Math.abs(J.distAt(20) - J.S_END) < 1e-6 && J.speedAt(20) === 0);
+  assert.ok(Math.abs(J.distAt(J.T_FORM) - J.S_END) < 1e-3 && J.speedAt(J.T_FORM) === 0);
+  assert.ok(J.T_FORM <= 6.5, "the ride stays short");
 
   const k = J.createJourney(THREE, { renderer, width: 800, height: 600, onArrive: () => arrivals++ });
   k.step(0.016); k.skip(); k.step(0.016);
   assert.equal(arrivals, 2, "skip arrives at once");
-  assert.ok(k.time > J.T_PORTAL);
+  assert.ok(k.time > J.T_FORM);
   k.dispose();
 });

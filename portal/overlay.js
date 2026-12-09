@@ -1,5 +1,5 @@
 /* The portal: a dialog that opens over the page when a visitor asks to talk to Kyle.
-   It plays the journey (portal/journey.js, on three.js) and ends at the contact form.
+   It plays the journey (portal/journey.js, on three.js) and ends at the contact form. Any key or click skips it.
    Loaded only on that click. If anything is missing or slow (reduced motion, no WebGL, a weak device,
    a failed download, an error) the form simply fades in over a still background.
    Back and Escape always work. Nothing is stored and nothing is sent until the form is submitted. */
@@ -146,7 +146,6 @@ function build(o) {
         canvas: canvas, width: w, height: h,
         dpr: Math.min(win.devicePixelRatio || 1, coarse ? 1.5 : 2),
         origin: [cx / w * 2 - 1, 1 - cy / h * 2],
-        artUrl: here("../cinema-poster.jpg"),
         allowSoftware: qs.has("soft"),
         freezeAt: qs.has("at") ? parseFloat(qs.get("at")) || 0 : null,
         onFlash: (v) => { flash.style.opacity = v < 0.004 ? "0" : v.toFixed(3); },
@@ -166,6 +165,8 @@ function build(o) {
     if (live) { try { live.destroy(); } catch (e) {} live = null; }
     if (journey) { try { journey.dispose(); } catch (e) {} journey = null; }
     d.removeEventListener("keydown", onKey, true);
+    root.removeEventListener("pointerdown", onPointer, true);
+    root.removeEventListener("click", onClick, true);
     win.removeEventListener("resize", onResize);
     hushed.forEach((h) => { h[0].inert = h[1]; if (h[2] === null) h[0].removeAttribute("aria-hidden"); else h[0].setAttribute("aria-hidden", h[2]); });
     d.documentElement.style.overflow = overflow;
@@ -179,6 +180,12 @@ function build(o) {
   }
   function onKey(ev) {
     if (ev.key === "Escape") { ev.preventDefault(); if (arrived) close(); else doSkip(); return; }
+    /* during the ride, any key (not a lone modifier, not a held repeat) goes straight to the form */
+    if (!arrived) {
+      if (ev.repeat || /^(Shift|Control|Alt|Meta|CapsLock|Fn)$/.test(ev.key)) return;
+      if (!(ev.metaKey || ev.ctrlKey || ev.altKey)) ev.preventDefault(); /* browser shortcuts still work */
+      doSkip(); return;
+    }
     if (ev.key !== "Tab") return;
     const list = Array.prototype.filter.call(
       root.querySelectorAll('a[href], button:not([disabled]), input:not([tabindex="-1"]), select, textarea'),
@@ -189,10 +196,24 @@ function build(o) {
     else if (ev.shiftKey && at === first) { ev.preventDefault(); last.focus(); }
     else if (!ev.shiftKey && at === last) { ev.preventDefault(); first.focus(); }
   }
+  /* during the ride, any click or tap goes straight to the form; the click that follows is swallowed, so it
+     can't land on a field that has just appeared under the finger */
+  let swallowUntil = 0;
+  function onPointer(ev) {
+    if (arrived) return;
+    if (ev.button > 0) return;
+    swallowUntil = Date.now() + 700;
+    doSkip();
+  }
+  function onClick(ev) {
+    if (Date.now() < swallowUntil) { ev.preventDefault(); ev.stopPropagation(); swallowUntil = 0; }
+  }
   function onResize() { if (journey) { journey.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); if (live) placeLive(); } }
 
   d.addEventListener("keydown", onKey, true);
   win.addEventListener("resize", onResize);
+  root.addEventListener("pointerdown", onPointer, true);
+  root.addEventListener("click", onClick, true);
   skip.addEventListener("click", doSkip);
   $(".portal-close").addEventListener("click", close);
 
