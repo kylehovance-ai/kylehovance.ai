@@ -3,11 +3,12 @@
    circuitry (portal/network.js: the gold traces and blue-white constellation lines of his robe, his face and his hat,
    found in the picture, as nodes and the lines between them). The circuitry fires, out from the crystal like a
    nervous system, lifting off the painting toward you, up through his face and into the stars of his eyes; and in
-   its light the painting appears. A click or tap fires it again. Around the painting the library goes on, in points:
-   shelves of books down both sides and stacks on the floor, the cosmos overhead, dust in the air, lit by the crystal.
+   its light the painting appears. A click or tap fires it again. Around the painting the forest's knowledge circles:
+   leaves blown in from the night wood fold into books as they come into the crystal's light, rise in slow
+   whirls beside the painting, open at the top and scatter back into leaves; the cosmos overhead, dust in the air.
 
    The painting stays a painting: flat, never stretched. The depth is in real things: the circuitry and the crystal in
-   front of it, the shelves, the dust and the stars around and behind it. The eye drifts, and follows the pointer.
+   front of it, the leaves and books, the dust and the stars around and behind it. The eye drifts, and follows the pointer.
 
    One light chain, as the journey's (portal/journey.js): a guard against bad pixels, bloom, then rays of the bloom
    from the crystal (a radial blur), vignette, shoulder and grain. Every frame is a function of time (freezeAt shows
@@ -253,35 +254,141 @@ void main(){
   gl_FragColor = vec4(vCol * exp(-r2 * 3.2), 1.0);
 }`;
 
-/* the library, in points: books on the shelves down both sides, the shelves, the floor and stacks on it, lit by the
-   crystal (and, when the circuitry fires, by that) */
-const LIB_VS = `
-attribute vec3 aCol; attribute vec2 aK;    /* kind (0 book, 1 gold title, 2 shelf or floor), random */
-uniform float uScale, uA, uFlash, uSize;
-uniform vec3 uLight, uGold;
-uniform float uT;
-varying vec3 vCol;
+/* the forest's knowledge: leaves out of the night wood that fold into books. Each is one small mesh (a grid, u across
+   from -1 to 1, v along from 0 to 1) whose vertices are a leaf or a book, or anything between (the fold is in the
+   shader). They circle in whirls beside the painting (or under it, on a tall screen): a book rises, turning, up the
+   whirl; at the top it opens, its pages glow, and it turns back into a leaf, which drifts out and down through the
+   dark and back in to the foot of the whirl, where it closes into a book again. A firing ripples out through them:
+   it lights them and blows the books open. Drawn in two halves, behind the painting's plane and in front of it. */
+const LEAF_VS = `
+attribute vec2 aUV;
+attribute vec4 iA;                        /* whirl, phase, pace, size */
+attribute vec4 iB;                        /* random: colour, angle, radius, kind */
+uniform vec4 uCA[4], uCB[4];              /* whirl: x, foot, z, height; inner radius, outer radius, turns, direction */
+uniform vec3 uLight; uniform float uA, uSizeK;
+varying vec3 vW, vAxis; varying vec2 vUV; varying float vM, vOpen, vF, vDepth, vSeed, vKind;
+${FIRE}
+mat3 rot(vec3 a){
+  vec3 c = cos(a), s = sin(a);
+  mat3 rx = mat3(1.0, 0.0, 0.0, 0.0, c.x, s.x, 0.0, -s.x, c.x);
+  mat3 ry = mat3(c.y, 0.0, -s.y, 0.0, 1.0, 0.0, s.y, 0.0, c.y);
+  mat3 rz = mat3(c.z, s.z, 0.0, -s.z, c.z, 0.0, 0.0, 0.0, 1.0);
+  return rz * ry * rx;
+}
 void main(){
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  float depth = max(-mv.z, 0.1);
+  const float TAU = 6.2831853, HALF = 1.5707963, BK = 0.58;
+  int ci = int(iA.x + 0.5);
+  vec4 A = uCA[ci], B = uCB[ci];
+  float p = fract(iA.y + uT / (46.0 * iA.z));
+  float rc = B.x * (0.92 + 0.16 * iB.z), y, r, th, m, phi;
+  float th0 = (step(0.5, iB.y) * 0.5 + (iB.y - 0.5) * 0.08) * TAU;   /* two strands, half a turn apart */
+  if (p < BK) {                            /* a book, rising round the whirl */
+    float q = p / BK;
+    y = A.y + A.w * q; r = rc; th = th0 + q * B.z * TAU;
+    phi = mix(HALF, 0.2 + 0.3 * (0.5 + 0.5 * sin(uT * 0.4 + iB.x * 20.0)), smoothstep(0.0, 0.1, q));
+    phi = mix(phi, HALF, smoothstep(0.84, 0.95, q));
+    m = 1.0 - 0.5 * smoothstep(0.95, 1.0, q);
+  } else {                                 /* a leaf, drifting out and down and back in */
+    float s = (p - BK) / (1.0 - BK), e = s * s * (3.0 - 2.0 * s);
+    y = A.y + A.w * (1.0 - e);
+    r = rc + (B.y - rc) * pow(sin(3.14159 * s), 0.6);
+    th = th0 + B.z * TAU + s * TAU;
+    m = max(0.5 * (1.0 - smoothstep(0.0, 0.08, s)), smoothstep(0.8, 1.0, s));
+    phi = HALF;
+  }
+  th *= B.w;
+  float lf = 1.0 - m;
+  vec3 C = vec3(A.x + r * cos(th), y, A.z + r * sin(th));
+  /* they come in out of the dark, from the edges (never across the painting), as the room appears */
+  float away = (1.0 - uA) * (1.0 + iB.z);
+  if (abs(A.x) > 0.3 * A.w + 0.4) C.x += sign(A.x) * away * 1.6; else C.y -= away * 1.2;
+  C += vec3(sin(uT * 0.9 + iB.x * 30.0), 0.6 * sin(uT * 0.7 + iB.y * 20.0), cos(uT * 0.8 + iB.z * 25.0)) * 0.05 * lf;
+  float dl = distance(C, uLight), f = fire(dl * 0.32);
+  C += normalize(C - uLight + vec3(1e-4)) * 0.12 * f;
+  phi = min(HALF, phi + f * 1.2 * m);
+  /* the shape: a leaf, folded along its rib; a book, two halves on a spine, pages curling as it opens */
+  float u = aUV.x, v = aUV.y, au = abs(u);
+  float w = 0.42 * pow(sin(3.14159 * v), 0.75) * (1.15 - 0.3 * v);
+  vec3 Pl = vec3(u * w, v - 0.5, au * w * 0.35 + 0.12 * (v - 0.5) * (v - 0.5) + 0.06 * sin(uT * 2.1 + iB.x * 40.0) * v * v);
+  float a = au * 0.36, sg = sign(u);
+  vec3 Pb = vec3(sg * (a * sin(phi) + 0.028 * cos(phi)), (v - 0.5) * 0.62, a * cos(phi) + sin(3.14159 * au) * 0.05 * sin(phi));
+  float k = smoothstep(0.0, 1.0, m);
+  vec3 P = mix(Pl, Pb, k);
+  float tw = k * (1.0 - k) * 4.0 * (v - 0.5) * 1.4;
+  P.xz = mat2(cos(tw), sin(tw), -sin(tw), cos(tw)) * P.xz;
+  vec3 angL = vec3(uT * 0.5 + iB.x * 20.0, uT * 0.37 + iB.y * 30.0, uT * 0.61 + iB.z * 10.0);
+  vec3 angB = vec3(0.35 * sin(uT * 0.3 + iB.x * 9.0), -th + HALF + 0.5 * sin(iB.z * 13.0) + 0.5 * sin(uT * 0.21 + iB.z * 11.0), 0.25 * sin(uT * 0.25 + iB.z * 7.0));
+  vec3 Wp = C + rot(mix(mod(angL, TAU), angB, k)) * P * iA.w * uSizeK;
+  vAxis = vec3(A.x, clamp(Wp.y, A.y, A.y + A.w), A.z);
+  vec4 mv = viewMatrix * vec4(Wp, 1.0);
   gl_Position = projectionMatrix * mv;
-  float dl = distance(position, uLight);
-  float lit = 0.22 + 1.1 / (1.0 + dl * dl * 1.3) + uFlash * 1.1 / (1.0 + dl * dl * 0.9);
-  vec3 c = aCol * lit;
-  if (aK.x > 0.5 && aK.x < 1.5) c = uGold * 0.16 * lit * (0.7 + 0.3 * sin(uT * 0.7 + aK.y * 40.0));
-  float px = uSize * (0.8 + 0.4 * aK.y) * uScale / depth;
-  float sub = clamp(px, 0.0, 1.0);
-  gl_PointSize = clamp(px, 1.0, 12.0);
-  float near = smoothstep(0.7, 1.8, depth), fog = exp(-max(depth - 4.0, 0.0) * 0.25);
-  vCol = c * uA * 0.42 * sub * sub * near * fog * min(1.0, px / gl_PointSize);
+  vW = Wp; vUV = aUV; vM = m; vOpen = phi; vF = f; vDepth = -mv.z; vSeed = iB.x; vKind = iB.w;
 }`;
-const SOFT_FS = `
-varying vec3 vCol;
+const LEAF_FS = `
+uniform vec3 uLight, uGold, uGoldHi; uniform float uA, uFlash, uSide, uFocus, uT;
+varying vec3 vW, vAxis; varying vec2 vUV; varying float vM, vOpen, vF, vDepth, vSeed, vKind;
+vec3 pick(float h){
+  return h < 0.3 ? vec3(0.06, 0.016, 0.012) : h < 0.6 ? vec3(0.012, 0.016, 0.05) : h < 0.85 ? vec3(0.05, 0.03, 0.014) : vec3(0.012, 0.028, 0.02);
+}
 void main(){
-  vec2 q = gl_PointCoord - 0.5;
-  float r2 = dot(q, q) * 4.0;
-  if (r2 > 1.0) discard;
-  gl_FragColor = vec4(vCol * (1.0 - r2 * 0.7), 1.0);
+  if ((vW.z > 0.0) != (uSide > 0.5)) discard;
+  float u = vUV.x, v = vUV.y, au = abs(u), m = smoothstep(0.3, 0.7, vM);
+  /* the outline, for a soft edge (softer out of focus) and a rim of gold */
+  float ed = mix(1.0 - au, min(1.0 - au, 1.7 * min(v, 1.0 - v)), m);
+  float fw = fwidth(ed);
+  float coc = clamp(abs(vDepth - uFocus) * 0.09, 0.0, 0.45);
+  float alpha = smoothstep(0.0, fw * 1.5 + coc, ed) * uA * smoothstep(0.9, 1.7, vDepth);
+  if (alpha < 0.01) discard;
+  vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+  /* a leaf: amber to gold, a few the night's blue, with its veins */
+  vec3 leaf = mix(vec3(0.05, 0.028, 0.006), vec3(0.24, 0.13, 0.03), fract(vSeed * 7.1));
+  if (vKind > 0.8) leaf = vec3(0.025, 0.04, 0.1);
+  float vein = smoothstep(0.07, 0.0, au) + 0.45 * smoothstep(0.07, 0.0, abs(fract((v - au * 0.45) * 6.0) - 0.5)) * (1.0 - au);
+  leaf *= 1.0 + vein * 1.6;
+  /* a book: leather and gold tooling outside, pages inside that glow when it opens */
+  vec3 cover = pick(fract(vSeed * 3.7)) * (0.8 + 0.4 * fract(vSeed * 13.0));
+  float tool = (1.0 - smoothstep(0.05, 0.08, au)) + smoothstep(0.82, 0.85, au) * (1.0 - smoothstep(0.87, 0.9, au))
+    + (smoothstep(0.08, 0.1, v) - smoothstep(0.11, 0.13, v) + smoothstep(0.87, 0.89, v) - smoothstep(0.9, 0.92, v)) * step(au, 0.85);
+  float open = smoothstep(0.5, 1.4, vOpen);
+  float text = step(0.55, fract(v * 24.0)) * step(0.14, au) * step(au, 0.86) * step(0.12, v) * step(v, 0.88) * step(0.3, fract(au * 3.1 + vSeed * 5.0 + floor(v * 24.0) * 0.37));
+  vec3 page = vec3(0.26, 0.19, 0.1) * (0.55 + 0.45 * au);
+  vec3 book = gl_FrontFacing ? page : cover * (0.55 + 0.5 * v) + uGold * 0.55 * clamp(tool, 0.0, 1.0);
+  vec3 base = mix(leaf, book, m);
+  /* lit from within the whirl (its column of light), and by the crystal */
+  vec3 K = vAxis - vW; float dk = length(K); K /= max(dk, 1e-4);
+  vec3 L = uLight - vW; float dl = length(L); L /= dl;
+  /* n faces the eye: a face turned to the column is lit from it; one turned away is a silhouette, edged in gold */
+  float nk = dot(n, K), nl = abs(dot(n, L)), near = 1.0 / (1.0 + dk * dk * 9.0);
+  float key = max(nk, 0.0) * 2.4 * near, back = max(-nk, 0.0) * near, fill = (0.2 + 0.8 * nl) * 1.0 / (1.0 + dl * dl * 0.6);
+  float lit = (0.1 + key + fill) * (1.0 + uFlash * 1.1 + vF * 1.6);
+  vec3 c = base * lit * vec3(1.15, 1.0, 0.82) + vec3(0.006, 0.009, 0.024);
+  if (gl_FrontFacing) c += (uGoldHi * text * (0.1 + 0.6 * open) + uGold * 0.06 * (1.0 - au) * open) * m * (0.8 + 0.2 * sin(uT * 2.0 + vSeed * 30.0));
+  float rim = 1.0 - smoothstep(0.0, fw * 2.0 + 0.07, ed);
+  c += mix(uGold, uGoldHi, clamp(vF, 0.0, 1.0)) * rim * (0.12 + 0.6 * key + 2.2 * back + 0.4 * uFlash + 1.4 * vF);
+  c = mix(c, vec3(0.006, 0.008, 0.02), 1.0 - exp(-max(vDepth - 3.4, 0.0) * 0.35));
+  ${SAFE.replace(/vCol/g, "c")}
+  gl_FragColor = vec4(c, alpha);
+}`;
+
+/* a column of soft light up the middle of each whirl, as if the knowledge rising there were lit from within */
+const PILLAR_VS = `
+uniform vec4 uCA[4], uCB[4]; uniform float uI;
+varying vec2 vQ;
+void main(){
+  int ci = int(uI + 0.5);
+  vec4 A = uCA[ci], B = uCB[ci];
+  vec4 mv = viewMatrix * vec4(A.x, A.y + A.w * 0.5, A.z, 1.0);
+  mv.xy += position.xy * vec2(B.y * 1.7, A.w * 1.25);
+  gl_Position = projectionMatrix * mv;
+  vQ = position.xy * 2.0;
+}`;
+const PILLAR_FS = `
+uniform vec3 uGold; uniform float uA, uFlash, uT, uI;
+varying vec2 vQ;
+void main(){
+  float a = exp(-vQ.x * vQ.x * 7.0) * 0.7 + exp(-vQ.x * vQ.x * 60.0) * 0.5;
+  a *= smoothstep(1.0, 0.55, abs(vQ.y)) * (0.85 + 0.15 * sin(vQ.y * 5.0 - uT * 0.8 + uI * 2.0));
+  gl_FragColor = vec4(uGold * a * uA * (0.055 + 0.06 * uFlash), 1.0);
 }`;
 
 /* the cosmos overhead and behind: stars, and a few nebulae as great soft clouds */
@@ -358,47 +465,6 @@ void main(){
   gl_FragColor = vec4(acc * (uAmt / 9.0), 1.0);
 }`;
 
-/* ---------- the library's points ---------- */
-const BOOKS = [[0.09, 0.05, 0.025], [0.07, 0.03, 0.018], [0.11, 0.07, 0.035], [0.05, 0.035, 0.022], [0.08, 0.026, 0.02], [0.04, 0.04, 0.03], [0.12, 0.085, 0.045]];
-const FLOOR = -1.2, WALL = 1.14, Z0 = -0.9, Z1 = 2.3;
-export function buildLibrary(R, step) {
-  const pos = [], col = [], k = [];
-  const push = (x, y, z, c, kind) => { pos.push(x, y, z); col.push(c[0], c[1], c[2]); k.push(kind, R()); };
-  for (const s of [-1, 1]) {
-    const X = s * WALL;
-    for (let y0 = FLOOR + 0.04; y0 < 1.75; y0 += 0.24) {
-      for (let z = Z0; z < Z1; z += step * 0.6) push(X + s * 0.012, y0 - 0.004, z, [0.05, 0.03, 0.018], 2);
-      let z = Z0;
-      while (z < Z1) {
-        const w = 0.018 + R() * 0.03, h = 0.12 + R() * 0.085, c = BOOKS[Math.floor(R() * BOOKS.length)], b = 0.6 + R() * 0.8;
-        if (R() < 0.05) { z += 0.04 + R() * 0.06; continue; }
-        const lean = R() < 0.06 ? (R() - 0.5) * 0.6 : 0;
-        for (let zz = 0; zz < w; zz += step) for (let yy = 0.008; yy < h; yy += step)
-          push(X + s * (R() * 0.004), y0 + yy, z + zz + yy * lean + (R() - 0.5) * step * 0.3, [c[0] * b, c[1] * b, c[2] * b], 0);
-        if (R() < 0.55) for (let zz = 0; zz < w; zz += step * 0.7) push(X + s * 0.002, y0 + h * (0.72 + R() * 0.12), z + zz, c, 1);
-        z += w + 0.002;
-      }
-    }
-  }
-  /* the floor, faint */
-  for (let i = 0, n = Math.round(4 / (step * 2.2)) * 12; i < n; i++) push((R() * 2 - 1) * WALL, FLOOR, Z0 + R() * (Z1 - Z0), [0.02, 0.013, 0.008], 2);
-  /* stacks on the floor, along the shelves */
-  for (let i = 0; i < 14; i++) {
-    const s = i % 2 ? 1 : -1, cx = s * (0.82 + R() * 0.2), cz = -0.4 + R() * 2.2;
-    let y = FLOOR;
-    const n = 3 + Math.floor(R() * 8);
-    for (let j = 0; j < n; j++) {
-      const w = 0.16 + R() * 0.08, dz = 0.11 + R() * 0.05, h = 0.025 + R() * 0.025, c = BOOKS[Math.floor(R() * BOOKS.length)], b = 0.6 + R() * 0.7, a = (R() - 0.5) * 0.5;
-      for (let u = -w / 2; u < w / 2; u += step) for (let v = 0; v < h; v += step * 0.8) {
-        const zz = (R() - 0.5) * dz;
-        push(cx + u * Math.cos(a) - zz * Math.sin(a), y + v, cz + u * Math.sin(a) + zz * Math.cos(a), [c[0] * b, c[1] * b, c[2] * b], 0);
-      }
-      y += h + 0.004;
-    }
-  }
-  return { pos: new Float32Array(pos), col: new Float32Array(col), k: new Float32Array(k) };
-}
-
 /* ---------- the component ---------- */
 export function createRoom(THREE, o) {
   const V3 = THREE.Vector3;
@@ -418,10 +484,10 @@ export function createRoom(THREE, o) {
   const ext = renderer.extensions, gl2 = renderer.capabilities.isWebGL2;
   const halfRT = gl2 && (ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float"));
   const small = Math.min(W, H) < 620;
-  const tier = soft ? { name: "basic", motes: 6144, nodes: 700, lib: 0.026, stars: 900, dust: 200, levels: 0, rays: false, dprMax: 1 }
-    : !small && halfRT ? { name: "high", motes: 28672, nodes: 1500, lib: 0.0125, stars: 3500, dust: 700, levels: 5, rays: true, dprMax: 1.5 }
-    : halfRT ? { name: "mid", motes: 16384, nodes: 1100, lib: 0.017, stars: 2200, dust: 450, levels: 5, rays: true, dprMax: 1.5 }
-    : { name: "low", motes: 10240, nodes: 900, lib: 0.021, stars: 1500, dust: 300, levels: 4, rays: false, dprMax: 1.25 };
+  const tier = soft ? { name: "basic", motes: 6144, nodes: 700, leaves: 200, stars: 900, dust: 200, levels: 0, rays: false, dprMax: 1 }
+    : !small && halfRT ? { name: "high", motes: 28672, nodes: 1500, leaves: 720, stars: 3500, dust: 700, levels: 5, rays: true, dprMax: 1.5 }
+    : halfRT ? { name: "mid", motes: 16384, nodes: 1100, leaves: 480, stars: 2200, dust: 450, levels: 5, rays: true, dprMax: 1.5 }
+    : { name: "low", motes: 10240, nodes: 900, leaves: 320, stars: 1500, dust: 300, levels: 4, rays: false, dprMax: 1.25 };
   const DPR_STEPS = [0.6, 0.75, 1, 1.25, 1.5];
   let dpr = Math.min(o.dpr || 1, tier.dprMax);
   dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6;
@@ -477,13 +543,32 @@ export function createRoom(THREE, o) {
     put(new THREE.Points(ng, glow(NEB_VS, NEB_FS, { uT, uScale, uA: uRoom })), -7);
   }
 
-  /* the library around the painting */
+  /* the leaves and books: one grid, drawn for every one of them, twice (behind the painting's plane, and in front) */
+  const leafGeo = new THREE.InstancedBufferGeometry(), uSizeK = { value: 1 }, uCA = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(9, 0, 0, 1)) }, uCB = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0.1, 0.3, 2, 1)) };
   {
-    const L = buildLibrary(R, tier.lib), g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(L.pos, 3));
-    g.setAttribute("aCol", new THREE.BufferAttribute(L.col, 3));
-    g.setAttribute("aK", new THREE.BufferAttribute(L.k, 2));
-    put(new THREE.Points(g, glow(LIB_VS, SOFT_FS, { uT, uScale, uA: uLib, uFlash, uLight, uGold, uSize: { value: tier.lib * 1.7 } })), -4);
+    const CU = 9, CV = 7, uv = [], idx = [];
+    for (let j = 0; j < CV; j++) for (let i = 0; i < CU; i++) uv.push(i / (CU - 1) * 2 - 1, j / (CV - 1));
+    for (let j = 0; j < CV - 1; j++) for (let i = 0; i < CU - 1; i++) { const a = j * CU + i; idx.push(a, a + 1, a + CU, a + 1, a + CU + 1, a + CU); }
+    const n = tier.leaves, g = leafGeo, iA = new Float32Array(n * 4), iB = new Float32Array(n * 4);
+    g.setAttribute("aUV", new THREE.BufferAttribute(new Float32Array(uv), 2));
+    g.setIndex(idx);
+    for (let i = 0; i < n; i++) {
+      iA.set([i % 4, R(), 1.0, (0.1 + R() * 0.05) * (i % 4 < 2 ? 1.15 : 1.0)], i * 4);
+      iB.set([R(), R(), R(), R()], i * 4);
+    }
+    g.setAttribute("iA", new THREE.InstancedBufferAttribute(iA, 4));
+    g.setAttribute("iB", new THREE.InstancedBufferAttribute(iB, 4));
+    g.instanceCount = n;
+    for (const side of [0, 1]) {
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: LEAF_VS, fragmentShader: LEAF_FS, transparent: true, depthTest: true, depthWrite: true, side: THREE.DoubleSide,
+        extensions: { derivatives: true },
+        uniforms: { uT, uP, uCA, uCB, uLight, uFlash, uGold, uGoldHi, uA: uLib, uSizeK, uSide: { value: side }, uFocus: { value: D } },
+      });
+      put(new THREE.Mesh(g, mat), side ? 7 : -3);
+    }
+    const pg = new THREE.PlaneGeometry(1, 1);
+    for (let i = 0; i < 4; i++) put(new THREE.Mesh(pg, glow(PILLAR_VS, PILLAR_FS, { uT, uCA, uCB, uGold, uFlash, uA: uLib, uI: { value: i } })), -5);
   }
 
   /* the painting */
@@ -588,7 +673,7 @@ export function createRoom(THREE, o) {
   const raysMat = pass(RAYS_FS, { tSrc: { value: null }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uAmt: { value: 0.2 } }, { blending: THREE.AdditiveBlending, transparent: true });
   const finMat = pass(FINISH_FS, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.7 }, uTime: uT, uRes: { value: new THREE.Vector2(1, 1) } });
   const rtOpts = { type: halfRT ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
-  const rtScene = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const rtScene = new THREE.WebGLRenderTarget(1, 1, Object.assign({}, rtOpts, { depthBuffer: true }));
   const mips = [];
   for (let i = 0; i < Math.max(tier.levels, 1); i++) mips.push(new THREE.WebGLRenderTarget(1, 1, rtOpts));
   function draw(mat, target, clear) {
@@ -626,7 +711,7 @@ export function createRoom(THREE, o) {
     finMat.uniforms.uBloom.value = b;
   }
 
-  /* ---------- framing: the whole painting on a wide screen, the library down both sides; on a tall one, most of it ---------- */
+  /* ---------- framing: the whole painting on a wide screen, the whirls down both sides; on a tall one, most of it, the whirls under it ---------- */
   let halfH = 1, shiftX = 0, tanH = 0.3;
   function sizes() {
     const w = Math.max(1, Math.round(W * dpr)), h = Math.max(1, Math.round(H * dpr));
@@ -649,6 +734,32 @@ export function createRoom(THREE, o) {
     cam.setViewOffset(W, H, (shiftX / (halfH * A)) * W / 2, 0, W, H);
     cam.updateProjectionMatrix();
     sizes();
+    whirls(A);
+  }
+  /* where the whirls of leaves and books stand: in the screen's room beside the painting (or under it), near and far */
+  function whirls(A) {
+    uSizeK.value = A >= 1.0 ? 1 : 0.6;
+    leafGeo.instanceCount = Math.round(tier.leaves * (A >= 1.0 ? 1 : 0.6));
+    const hw = halfH * A, put4 = (i, xs, ys, z, hs, rin, rout, turns, dir) => {
+      const k = (D - z) / D;
+      uCA.value[i].set(xs * k, ys * k, z, hs * k);
+      uCB.value[i].set(rin * k, rout * k, turns, dir);
+    };
+    if (A >= 1.0) {
+      const band = Math.max(0.3, hw - 1);
+      for (const sd of [-1, 1]) {
+        const i = sd < 0 ? 0 : 1;
+        put4(i, sd * (1 + band * 0.55), -halfH * 1.05, 0.4, halfH * 2.1, band * 0.17, band * 0.45, 2, sd);
+        put4(i + 2, sd * (1 + band * 0.12), -halfH * 1.0, -2.6, halfH * 2.0, band * 0.12 + 0.06, band * 0.3 + 0.12, 3, -sd);
+      }
+    } else {
+      /* a tall screen: low whirls on the floor under the painting, near and far */
+      const room = Math.max(0.2, halfH - 1), foot = -halfH * 0.97;
+      put4(0, -hw * 0.3, foot, 0.25, room * 0.5, hw * 0.12, hw * 0.4, 1, 1);
+      put4(1, hw * 0.35, foot, -0.3, room * 0.45, hw * 0.12, hw * 0.42, 1, -1);
+      put4(2, hw * 0.05, foot + room * 0.05, -1.1, room * 0.5, hw * 0.18, hw * 0.55, 1, -1);
+      put4(3, -hw * 0.55, foot + room * 0.1, -2.0, room * 0.7, hw * 0.2, hw * 0.6, 1, 1);
+    }
   }
   layout();
 
