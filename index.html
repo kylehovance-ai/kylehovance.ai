@@ -664,7 +664,7 @@
         box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.8), 0 0 60px -20px rgb(224 180 90 / 0.25); color: var(--cream-dim);
       }
       .why-panel:focus { outline: none; }
-      .why-panel h4 { margin: 0 0 0.6rem; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: clamp(1.7rem, 3vw, 2.2rem); line-height: 1.1; color: var(--gold-hot); }
+      .why-panel :is(h3, h4):not(.why-sub) { margin: 0 0 0.6rem; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: clamp(1.7rem, 3vw, 2.2rem); line-height: 1.1; color: var(--gold-hot); }
       .why-open { margin: 0; font-size: 1.02rem; color: var(--cream); }
       .why-art { margin: 1.2rem 0 0.4rem; }
       .why-art svg { display: block; width: 100%; height: auto; }
@@ -691,6 +691,26 @@
       .why.js[open] .why-panel { animation: why-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
       @keyframes why-in { from { opacity: 0; transform: translateY(8px); } }
       @media (max-width: 960px) { .why.js .why-panel { right: auto; left: 0; } }
+      .band:has(.why[open]) { overflow: visible; }
+      .wrap:has(.why[open]) { position: relative; z-index: 7; }
+      .why-panel .why-close { color: var(--cream); }
+      .why-legend { margin-bottom: 1.6rem; }
+      .why-table { max-width: 15rem; margin-inline: auto; }
+      .why-table figcaption { display: block; }
+      .why-table .tb { fill: rgb(243 201 122 / 0.05); stroke: #f3c97a; stroke-width: 1.4; }
+      .why-table .tb2 { fill: none; stroke: #f3c97a; stroke-width: 0.8; stroke-opacity: 0.45; stroke-dasharray: 2 4; }
+      .why-table .sp { stroke: #f3c97a; stroke-width: 0.8; stroke-opacity: 0.5; }
+      .why-table .seat { fill: #0b1029; stroke: #f3c97a; stroke-width: 1.2; }
+      .why-table .seat-core { fill: #fff4d2; filter: drop-shadow(0 0 3px rgb(243 201 122 / 0.9)); }
+      .why-table .stone { fill: #1b2350; stroke: #e0b45a; stroke-width: 1; }
+      .why-table .blade, .why-table .guard { fill: none; stroke: #fff0c8; stroke-width: 1.6; stroke-linecap: round; }
+      .why-table .pommel { fill: #f3c97a; }
+      .why-sub { margin: 1.3rem 0 0.6rem; font-family: var(--sans); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.26em; text-transform: uppercase; color: var(--gold); }
+      .why-time { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 1px solid rgb(243 201 122 / 0.3); }
+      .why-time li { position: relative; display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 0.8rem; padding: 0.35rem 0; font-size: 0.9rem; line-height: 1.45; }
+      .why-time li::before { content: ""; position: absolute; left: calc(-1rem - 3px); top: 0.85em; width: 5px; height: 5px; border-radius: 50%; background: #f3c97a; box-shadow: 0 0 6px rgb(243 201 122 / 0.8); }
+      .why-time b { font-weight: 500; color: var(--gold-hot); font-variant-numeric: tabular-nums; }
+      @media (max-width: 700px) { .why-time li { grid-template-columns: 1fr; gap: 0; } }
       @media (max-width: 700px) {
         .why-cards { grid-template-columns: 1fr; }
         .why.js[open]::before { content: ""; position: fixed; inset: 0; z-index: 60; background: rgb(3 5 12 / 0.62); }
@@ -1450,6 +1470,85 @@
             <div>
               <p>Merlyn doesn’t work alone. Archimedes, the owl, stays up when the wizard sleeps, and a steward walks the grounds every hour and reports what’s out of place.</p>
               <p><strong>Why build with a story?</strong> Because a shared story gives a team what a rulebook can’t: roles everyone understands, a memory worth keeping, and a voice people can follow. Ours is the Arthurian legend of the boy who pulls the sword from the stone, and the wizard who teaches him.</p>
+              <!-- The legend: the story we build with, and what it teaches. The same panel as "Why an amoeba?" (its styles and script). -->
+              <details class="why why-legend">
+                <summary><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 2.5V13M6.8 5.2H13.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M5 17.5Q5.5 13.5 8 13H12Q14.5 13.5 15 17.5Z" /></svg>The legend</summary>
+                <div class="why-panel" tabindex="-1" role="group" aria-labelledby="legend-title">
+                  <button type="button" class="why-x" aria-label="Close" hidden>×</button>
+                  <h3 id="legend-title">The legend</h3>
+                  <p class="why-open">The story of Arthur has been retold for nearly nine hundred years, and every age has added something to it.</p>
+                  <figure class="why-art why-table">
+                    <svg viewBox="0 0 240 168" role="img" aria-label="A round table seen from above, with eight seats around it and a sword set in a stone at its heart." focusable="false"><circle class="tb" cx="120" cy="84" r="54" /><circle class="tb2" cx="120" cy="84" r="40" /><path class="sp" d="M120.0 44.0L120.0 30.0" /><circle class="seat" cx="120.0" cy="16.0" r="5.5" /><circle class="seat-core" cx="120.0" cy="16.0" r="2" /><path class="sp" d="M148.3 55.7L158.2 45.8" /><circle class="seat" cx="168.1" cy="35.9" r="5.5" /><circle class="seat-core" cx="168.1" cy="35.9" r="2" /><path class="sp" d="M160.0 84.0L174.0 84.0" /><circle class="seat" cx="188.0" cy="84.0" r="5.5" /><circle class="seat-core" cx="188.0" cy="84.0" r="2" /><path class="sp" d="M148.3 112.3L158.2 122.2" /><circle class="seat" cx="168.1" cy="132.1" r="5.5" /><circle class="seat-core" cx="168.1" cy="132.1" r="2" /><path class="sp" d="M120.0 124.0L120.0 138.0" /><circle class="seat" cx="120.0" cy="152.0" r="5.5" /><circle class="seat-core" cx="120.0" cy="152.0" r="2" /><path class="sp" d="M91.7 112.3L81.8 122.2" /><circle class="seat" cx="71.9" cy="132.1" r="5.5" /><circle class="seat-core" cx="71.9" cy="132.1" r="2" /><path class="sp" d="M80.0 84.0L66.0 84.0" /><circle class="seat" cx="52.0" cy="84.0" r="5.5" /><circle class="seat-core" cx="52.0" cy="84.0" r="2" /><path class="sp" d="M91.7 55.7L81.8 45.8" /><circle class="seat" cx="71.9" cy="35.9" r="5.5" /><circle class="seat-core" cx="71.9" cy="35.9" r="2" /><path class="stone" d="M104 100 Q106 90 114 88 L127 87 Q135 89 137 99 Z" /><path class="blade" d="M120 89 V62" /><path class="guard" d="M112 66 H128" /><circle class="pommel" cx="120" cy="58" r="2.4" /></svg>
+                    <figcaption>Eight seats, and none at the head.</figcaption>
+                  </figure>
+                  <h4 class="why-sub">How the story grew</h4>
+                  <ol class="why-time">
+                        <li><b>c. 1136</b><span>Geoffrey of Monmouth, <i>History of the Kings of Britain</i>: Arthur as a great king, and Merlin as a prophet.</span></li>
+                        <li><b>1155</b><span>Wace, <i>Roman de Brut</i>: the first Round Table, so that no knight sits above another.</span></li>
+                        <li><b>c. 1170–1190</b><span>Chrétien de Troyes: Lancelot, Camelot by name, and the first Grail story, <i>Perceval</i>.</span></li>
+                        <li><b>c. 1200</b><span>Robert de Boron, <i>Merlin</i>: the sword in the stone. An unknown boy proves he is king by drawing it.</span></li>
+                        <li><b>c. 1215–1235</b><span>The Vulgate, or Lancelot-Grail, Cycle: the great prose cycle, and the quest for the Grail.</span></li>
+                        <li><b>Late 1300s</b><span><i>Sir Gawain and the Green Knight</i>: keeping your word when it costs you.</span></li>
+                        <li><b>1485</b><span>Sir Thomas Malory, <i>Le Morte d’Arthur</i>, printed by Caxton: the version most later tellings draw on.</span></li>
+                        <li><b>1859–1885</b><span>Alfred, Lord Tennyson, <i>Idylls of the King</i>.</span></li>
+                        <li><b>1938–1958</b><span>T.H. White, <i>The Sword in the Stone</i> (1938), gathered with its sequels into <i>The Once and Future King</i> (1958). White wrote Arthur’s boyhood: the boy called the Wart, taught by Merlyn (White’s spelling, and ours), who lives backwards in time, with Archimedes the owl.</span></li>
+                        <li><b>Today</b><span>The novels, films and games of the last century keep retelling it. And now The Swarm adds a page: our Merlyn and Archimedes take their names from White’s telling.</span></li>
+                  </ol>
+                  <p class="why-note">Read it: Malory, <a href="https://www.gutenberg.org/ebooks/1251" target="_blank" rel="noopener noreferrer"><i>Le Morte d’Arthur</i>, Volume 1</a> (Project Gutenberg) · <a href="https://archive.org/details/MerlinOrTheEarlyHistory1" target="_blank" rel="noopener noreferrer">the Middle English prose <i>Merlin</i></a> (about 1450), the English telling of the French prose <i>Merlin</i> that grew from Robert de Boron’s poem, with the sword in the stone (Internet Archive).</p>
+                  <h4 class="why-sub">What the boy learned from the animals</h4>
+                  <p class="why-open">In White’s telling, Merlyn teaches the boy by turning him into animals. Each shows him a different way to live, and he grows up to ask how might can serve right.</p>
+                  <ul class="why-cards">
+                      <li>
+                        <h5>The fish</h5>
+                        <p>In the castle moat he meets the old pike who rules it, and sees what a world looks like when power is the only law.</p>
+                      </li>
+                      <li>
+                        <h5>The hawks</h5>
+                        <p>In the hawks’ mews he finds a proud order of rank and drill, and stands his ground through a test of nerve.</p>
+                      </li>
+                      <li>
+                        <h5>The ants</h5>
+                        <p>In the ants’ nest every thought is ordered from above. They have no words for right and wrong, only for done and not done.</p>
+                      </li>
+                      <li>
+                        <h5>The wild geese</h5>
+                        <p>Flying with the geese, he crosses borders that mean nothing from the air. They keep watch in turn, and never make war on their own kind.</p>
+                      </li>
+                      <li>
+                        <h5>The badger</h5>
+                        <p>The old badger tells him how every creature chose its tools, and humankind chose to stay unfinished, free to become anything.</p>
+                      </li>
+                  </ul>
+                  <h4 class="why-sub">What the legend teaches</h4>
+                  <ul class="why-cards">
+                      <li>
+                        <h5>Worth is shown by deed, not birth</h5>
+                        <p>An unknown boy draws the sword that no lord could.</p>
+                      </li>
+                      <li>
+                        <h5>No seat above another</h5>
+                        <p>Arthur’s knights sit at a round table, so no one sits at its head.</p>
+                      </li>
+                      <li>
+                        <h5>The teacher prepares the student to lead</h5>
+                        <p>Merlin’s work is to make the young king ready to rule.</p>
+                      </li>
+                      <li>
+                        <h5>The quest changes the seeker</h5>
+                        <p>The knights who ride out for the Grail come back changed, or not at all.</p>
+                      </li>
+                      <li>
+                        <h5>Keep your word</h5>
+                        <p>Gawain keeps a promise he expects will cost him his head.</p>
+                      </li>
+                      <li>
+                        <h5>Trust holds the fellowship together</h5>
+                        <p>Camelot falls from within, when trust between its people breaks.</p>
+                      </li>
+                  </ul>
+                  <p class="why-close">Malory tells that Arthur’s tomb is said to read <i lang="la">rex quondam rexque futurus</i>: the once and future king. What is remembered can return. That’s why every working session begins with the same three words: “Wake up, Merlyn.”</p>
+                </div>
+              </details>
               <p>Why does this matter to your business? Because the craft of remembering is our real strength. It’s why the work stays honest and consistent over months: what we decide gets written down, and so do the mistakes.</p>
               <p class="closing"><strong>“We” means both of us.</strong> When you work with us you get Kyle in the room and The Swarm behind him.</p>
               <a class="quiet-link" href="for-the-swarm/"><span>Our story</span> <span aria-hidden="true" style="border:0">→</span></a>
@@ -2696,11 +2795,10 @@
         }
       })();
 
-      /* Why an amoeba?: with JS, a popover (a sheet on phones). Escape, the close button or a click outside closes it,
-         and focus goes back to the button that opened it. */
-      (function () {
-        var d = document.querySelector(".why");
-        if (!d || !("open" in d)) return;
+      /* The story panels ("Why an amoeba?", "The legend"): with JS, a popover (a sheet on phones). Escape, the close
+         button or a click outside closes one, and focus goes back to the button that opened it. */
+      Array.prototype.forEach.call(document.querySelectorAll(".why"), function (d) {
+        if (!("open" in d)) return;
         var s = d.querySelector("summary"), panel = d.querySelector(".why-panel"), x = d.querySelector(".why-x");
         d.classList.add("js"); x.hidden = false;
         function shut() { if (d.open) { d.open = false; s.focus(); } }
@@ -2708,7 +2806,7 @@
         d.addEventListener("keydown", function (e) { if (e.key === "Escape" && d.open) { e.preventDefault(); shut(); } });
         x.addEventListener("click", shut);
         document.addEventListener("click", function (e) { if (d.open && (e.target === d || !d.contains(e.target))) shut(); });
-      })();
+      });
 
       /* Quiet reveals as sections arrive. Skipped for reduced motion; without JS nothing is ever hidden. */
       (function () {
