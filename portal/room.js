@@ -3,16 +3,19 @@
    circuitry (portal/network.js: the gold traces and blue-white constellation lines of his robe, his face and his hat,
    found in the picture, as nodes and the lines between them). The circuitry fires, out from the crystal like a
    nervous system, lifting off the painting toward you, up through his face and into the stars of his eyes; and in
-   its light the painting appears. A click or tap fires it again. Around the painting the forest's knowledge circles:
-   leaves blown in from the night wood fold into books as they come into the crystal's light, rise in slow
-   whirls beside the painting, open at the top and scatter back into leaves; the cosmos overhead, dust in the air.
+   its light the painting appears. A click or tap fires it again. Around it, almost nothing, and deep: the painting
+   stands on still, dark water that holds it, the crystal's glow and the night sky, and a firing runs across the water
+   as a slow ring; fireflies of the night wood drift in the dark and in the water; nebulae breathe at the edges; and
+   far constellations join, for a moment, as a firing passes them.
 
    The painting stays a painting: flat, never stretched. The depth is in real things: the circuitry and the crystal in
-   front of it, the leaves and books, the dust and the stars around and behind it. The eye drifts, and follows the pointer.
+   front of it, the water under it, the fireflies, the dust and the stars around and behind it. The eye drifts, and
+   follows the pointer.
 
    One light chain, as the journey's (portal/journey.js): a guard against bad pixels, bloom, then rays of the bloom
    from the crystal (a radial blur), vignette, shoulder and grain. Every frame is a function of time (freezeAt shows
-   one moment). No network: the picture is the one the page already shows, passed in with its pixels.
+   one moment). The water reflects the frame before (a half-size copy of the scene), so it costs one small pass.
+   No network: the picture is the one the page already shows, passed in with its pixels.
 
    createRoom(THREE, { canvas | renderer, width, height, dpr, image, pixels, from, jt, freezeAt, onFail })
    returns { start, step, skip, resize, pointer, pulse, dispose, time, info }. */
@@ -254,142 +257,114 @@ void main(){
   gl_FragColor = vec4(vCol * exp(-r2 * 3.2), 1.0);
 }`;
 
-/* the forest's knowledge: leaves out of the night wood that fold into books. Each is one small mesh (a grid, u across
-   from -1 to 1, v along from 0 to 1) whose vertices are a leaf or a book, or anything between (the fold is in the
-   shader). They circle in whirls beside the painting (or under it, on a tall screen): a book rises, turning, up the
-   whirl; at the top it opens, its pages glow, and it turns back into a leaf, which drifts out and down through the
-   dark and back in to the foot of the whirl, where it closes into a book again. A firing ripples out through them:
-   it lights them and blows the books open. Drawn in two halves, behind the painting's plane and in front of it. */
-const LEAF_VS = `
-attribute vec2 aUV;
-attribute vec4 iA;                        /* whirl, phase, pace, size */
-attribute vec4 iB;                        /* random: colour, angle, radius, kind */
-uniform vec4 uCA[4], uCB[4];              /* whirl: x, foot, z, height; inner radius, outer radius, turns, direction */
-uniform vec3 uLight; uniform float uA, uSizeK;
-varying vec3 vW, vAxis; varying vec2 vUV; varying float vM, vOpen, vF, vDepth, vSeed, vKind;
+/* the water: a still, dark mirror at the foot of the painting, out to the horizon. It reflects the last frame: a
+   reflected ray that meets the painting's plane takes what is there (Merlyn, his crystal, the firing); one that
+   does not takes the sky in its direction. Small slow waves, and a ring for each firing, spreading from under the
+   crystal. Fresnel: the farther water is the brighter mirror. */
+const WATER_VS = `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const WATER_FS = `
+uniform sampler2D tPrev; uniform mat4 uVP; uniform vec3 uLight, uGold; uniform float uA, uFlash, uFloor;
+varying vec3 vW;
+${NOISE}
 ${FIRE}
-mat3 rot(vec3 a){
-  vec3 c = cos(a), s = sin(a);
-  mat3 rx = mat3(1.0, 0.0, 0.0, 0.0, c.x, s.x, 0.0, -s.x, c.x);
-  mat3 ry = mat3(c.y, 0.0, -s.y, 0.0, 1.0, 0.0, s.y, 0.0, c.y);
-  mat3 rz = mat3(c.z, s.z, 0.0, -s.z, c.z, 0.0, 0.0, 0.0, 1.0);
-  return rz * ry * rx;
-}
-void main(){
-  const float TAU = 6.2831853, HALF = 1.5707963, BK = 0.58;
-  int ci = int(iA.x + 0.5);
-  vec4 A = uCA[ci], B = uCB[ci];
-  float p = fract(iA.y + uT / (46.0 * iA.z));
-  float rc = B.x * (0.92 + 0.16 * iB.z), y, r, th, m, phi;
-  float th0 = (step(0.5, iB.y) * 0.5 + (iB.y - 0.5) * 0.08) * TAU;   /* two strands, half a turn apart */
-  if (p < BK) {                            /* a book, rising round the whirl */
-    float q = p / BK;
-    y = A.y + A.w * q; r = rc; th = th0 + q * B.z * TAU;
-    phi = mix(HALF, 0.2 + 0.3 * (0.5 + 0.5 * sin(uT * 0.4 + iB.x * 20.0)), smoothstep(0.0, 0.1, q));
-    phi = mix(phi, HALF, smoothstep(0.84, 0.95, q));
-    m = 1.0 - 0.5 * smoothstep(0.95, 1.0, q);
-  } else {                                 /* a leaf, drifting out and down and back in */
-    float s = (p - BK) / (1.0 - BK), e = s * s * (3.0 - 2.0 * s);
-    y = A.y + A.w * (1.0 - e);
-    r = rc + (B.y - rc) * pow(sin(3.14159 * s), 0.6);
-    th = th0 + B.z * TAU + s * TAU;
-    m = max(0.5 * (1.0 - smoothstep(0.0, 0.08, s)), smoothstep(0.8, 1.0, s));
-    phi = HALF;
+float h(vec2 p){
+  float w = n2(p * vec2(2.2, 3.4) + vec2(uT * 0.05, uT * 0.03)) * 0.6 + n2(p * vec2(5.3, 7.9) - uT * 0.07) * 0.3;
+  float d = distance(p, uLight.xz), f = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec4 q = uP[i];
+    float age = uT - q.x;
+    if (age < 0.0 || q.y <= 0.0) continue;
+    float x = d - age * 0.55;
+    f += q.y * exp(-x * x * 30.0) * sin(x * 26.0) * exp(-age * 0.28) / (1.0 + d * 0.6);
   }
-  th *= B.w;
-  float lf = 1.0 - m;
-  vec3 C = vec3(A.x + r * cos(th), y, A.z + r * sin(th));
-  /* they come in out of the dark, from the edges (never across the painting), as the room appears */
-  float away = (1.0 - uA) * (1.0 + iB.z);
-  if (abs(A.x) > 0.3 * A.w + 0.4) C.x += sign(A.x) * away * 1.6; else C.y -= away * 1.2;
-  C += vec3(sin(uT * 0.9 + iB.x * 30.0), 0.6 * sin(uT * 0.7 + iB.y * 20.0), cos(uT * 0.8 + iB.z * 25.0)) * 0.05 * lf;
-  float dl = distance(C, uLight), f = fire(dl * 0.32);
-  C += normalize(C - uLight + vec3(1e-4)) * 0.12 * f;
-  phi = min(HALF, phi + f * 1.2 * m);
-  /* the shape: a leaf, folded along its rib; a book, two halves on a spine, pages curling as it opens */
-  float u = aUV.x, v = aUV.y, au = abs(u);
-  float w = 0.42 * pow(sin(3.14159 * v), 0.75) * (1.15 - 0.3 * v);
-  vec3 Pl = vec3(u * w, v - 0.5, au * w * 0.35 + 0.12 * (v - 0.5) * (v - 0.5) + 0.06 * sin(uT * 2.1 + iB.x * 40.0) * v * v);
-  float a = au * 0.36, sg = sign(u);
-  vec3 Pb = vec3(sg * (a * sin(phi) + 0.028 * cos(phi)), (v - 0.5) * 0.62, a * cos(phi) + sin(3.14159 * au) * 0.05 * sin(phi));
-  float k = smoothstep(0.0, 1.0, m);
-  vec3 P = mix(Pl, Pb, k);
-  float tw = k * (1.0 - k) * 4.0 * (v - 0.5) * 1.4;
-  P.xz = mat2(cos(tw), sin(tw), -sin(tw), cos(tw)) * P.xz;
-  vec3 angL = vec3(uT * 0.5 + iB.x * 20.0, uT * 0.37 + iB.y * 30.0, uT * 0.61 + iB.z * 10.0);
-  vec3 angB = vec3(0.35 * sin(uT * 0.3 + iB.x * 9.0), -th + HALF + 0.5 * sin(iB.z * 13.0) + 0.5 * sin(uT * 0.21 + iB.z * 11.0), 0.25 * sin(uT * 0.25 + iB.z * 7.0));
-  vec3 Wp = C + rot(mix(mod(angL, TAU), angB, k)) * P * iA.w * uSizeK;
-  vAxis = vec3(A.x, clamp(Wp.y, A.y, A.y + A.w), A.z);
-  vec4 mv = viewMatrix * vec4(Wp, 1.0);
-  gl_Position = projectionMatrix * mv;
-  vW = Wp; vUV = aUV; vM = m; vOpen = phi; vF = f; vDepth = -mv.z; vSeed = iB.x; vKind = iB.w;
-}`;
-const LEAF_FS = `
-uniform vec3 uLight, uGold, uGoldHi; uniform float uA, uFlash, uSide, uFocus, uT;
-varying vec3 vW, vAxis; varying vec2 vUV; varying float vM, vOpen, vF, vDepth, vSeed, vKind;
-vec3 pick(float h){
-  return h < 0.3 ? vec3(0.06, 0.016, 0.012) : h < 0.6 ? vec3(0.012, 0.016, 0.05) : h < 0.85 ? vec3(0.05, 0.03, 0.014) : vec3(0.012, 0.028, 0.02);
+  return w * 0.012 + f * 0.02;
+}
+/* what the last frame showed at the screen position of Q (nothing, off screen) */
+vec3 look(vec3 Q){
+  vec4 c = uVP * vec4(Q, 1.0);
+  vec2 uv = c.xy / c.w * 0.5 + 0.5;
+  float inside = step(0.0, c.w) * smoothstep(0.0, 0.04, uv.x) * smoothstep(1.0, 0.96, uv.x) * smoothstep(1.0, 0.94, uv.y) * smoothstep(0.0, 0.02, uv.y);
+  return texture2D(tPrev, clamp(uv, 0.001, 0.999)).rgb * inside;
 }
 void main(){
-  if ((vW.z > 0.0) != (uSide > 0.5)) discard;
-  float u = vUV.x, v = vUV.y, au = abs(u), m = smoothstep(0.3, 0.7, vM);
-  /* the outline, for a soft edge (softer out of focus) and a rim of gold */
-  float ed = mix(1.0 - au, min(1.0 - au, 1.7 * min(v, 1.0 - v)), m);
-  float fw = fwidth(ed);
-  float coc = clamp(abs(vDepth - uFocus) * 0.09, 0.0, 0.45);
-  float alpha = smoothstep(0.0, fw * 1.5 + coc, ed) * uA * smoothstep(0.9, 1.7, vDepth);
-  if (alpha < 0.01) discard;
-  vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
-  /* a leaf: amber to gold, a few the night's blue, with its veins */
-  vec3 leaf = mix(vec3(0.05, 0.028, 0.006), vec3(0.24, 0.13, 0.03), fract(vSeed * 7.1));
-  if (vKind > 0.8) leaf = vec3(0.025, 0.04, 0.1);
-  float vein = smoothstep(0.07, 0.0, au) + 0.45 * smoothstep(0.07, 0.0, abs(fract((v - au * 0.45) * 6.0) - 0.5)) * (1.0 - au);
-  leaf *= 1.0 + vein * 1.6;
-  /* a book: leather and gold tooling outside, pages inside that glow when it opens */
-  vec3 cover = pick(fract(vSeed * 3.7)) * (0.8 + 0.4 * fract(vSeed * 13.0));
-  float tool = (1.0 - smoothstep(0.05, 0.08, au)) + smoothstep(0.82, 0.85, au) * (1.0 - smoothstep(0.87, 0.9, au))
-    + (smoothstep(0.08, 0.1, v) - smoothstep(0.11, 0.13, v) + smoothstep(0.87, 0.89, v) - smoothstep(0.9, 0.92, v)) * step(au, 0.85);
-  float open = smoothstep(0.5, 1.4, vOpen);
-  float text = step(0.55, fract(v * 24.0)) * step(0.14, au) * step(au, 0.86) * step(0.12, v) * step(v, 0.88) * step(0.3, fract(au * 3.1 + vSeed * 5.0 + floor(v * 24.0) * 0.37));
-  vec3 page = vec3(0.26, 0.19, 0.1) * (0.55 + 0.45 * au);
-  vec3 book = gl_FrontFacing ? page : cover * (0.55 + 0.5 * v) + uGold * 0.55 * clamp(tool, 0.0, 1.0);
-  vec3 base = mix(leaf, book, m);
-  /* lit from within the whirl (its column of light), and by the crystal */
-  vec3 K = vAxis - vW; float dk = length(K); K /= max(dk, 1e-4);
-  vec3 L = uLight - vW; float dl = length(L); L /= dl;
-  /* n faces the eye: a face turned to the column is lit from it; one turned away is a silhouette, edged in gold */
-  float nk = dot(n, K), nl = abs(dot(n, L)), near = 1.0 / (1.0 + dk * dk * 9.0);
-  float key = max(nk, 0.0) * 2.4 * near, back = max(-nk, 0.0) * near, fill = (0.2 + 0.8 * nl) * 1.0 / (1.0 + dl * dl * 0.6);
-  float lit = (0.1 + key + fill) * (1.0 + uFlash * 1.1 + vF * 1.6);
-  vec3 c = base * lit * vec3(1.15, 1.0, 0.82) + vec3(0.006, 0.009, 0.024);
-  if (gl_FrontFacing) c += (uGoldHi * text * (0.1 + 0.6 * open) + uGold * 0.06 * (1.0 - au) * open) * m * (0.8 + 0.2 * sin(uT * 2.0 + vSeed * 30.0));
-  float rim = 1.0 - smoothstep(0.0, fw * 2.0 + 0.07, ed);
-  c += mix(uGold, uGoldHi, clamp(vF, 0.0, 1.0)) * rim * (0.12 + 0.6 * key + 2.2 * back + 0.4 * uFlash + 1.4 * vF);
-  c = mix(c, vec3(0.006, 0.008, 0.02), 1.0 - exp(-max(vDepth - 3.4, 0.0) * 0.35));
-  ${SAFE.replace(/vCol/g, "c")}
-  gl_FragColor = vec4(c, alpha);
+  vec2 p = vW.xz;
+  float e = 0.01, h0 = h(p);
+  vec3 N = normalize(vec3(-(h(p + vec2(e, 0.0)) - h0) / e, 1.0, -(h(p + vec2(0.0, e)) - h0) / e));
+  vec3 V = normalize(vW - cameraPosition), Rr = reflect(V, N);
+  float t0 = -vW.z / Rr.z, onPic = 0.0;
+  vec3 q = vW + Rr * max(t0, 0.0);
+  if (t0 > 0.0) onPic = smoothstep(1.03, 0.88, abs(q.x)) * smoothstep(1.03, 0.9, q.y);
+  vec3 refl = look(vW + Rr * 40.0) * 0.55;
+  if (onPic > 0.0) refl = mix(refl, look(q), onPic);
+  float fr = 0.12 + 0.88 * pow(1.0 - max(dot(-V, N), 0.0), 4.0);
+  float dist = length(vW - cameraPosition);
+  vec3 body = vec3(0.004, 0.006, 0.016);
+  /* the crystal's glow lies on the water, as a long gold streak toward the eye */
+  vec2 g = (vW.xz - uLight.xz) * vec2(2.2, 0.55);
+  body += uGold * 0.06 * exp(-dot(g, g)) * (1.0 + uFlash);
+  vec3 col = body + refl * mix(0.45, 0.95, fr);
+  float far = smoothstep(9.0, 30.0, dist);
+  col += vec3(0.02, 0.022, 0.05) * smoothstep(3.0, 14.0, dist) * (1.0 - far);
+  ${SAFE.replace(/vCol/g, "col")}
+  gl_FragColor = vec4(col, uA * (1.0 - far));
+}`;
+/* a half-size copy of the scene, for the water to reflect next frame */
+const COPY_FS = `uniform sampler2D tSrc; varying vec2 vUv; ${GUARD} void main(){ gl_FragColor = vec4(guard(texture2D(tSrc, vUv).rgb), 1.0); }`;
+
+/* fireflies of the night wood: a few warm lights wandering in the dark beside the painting (and, on a tall screen,
+   over the water under it), slowly brightening and fading; each again in the water, upside down. A firing wakes them. */
+const FLY_VS = `
+attribute vec4 aF;                          /* speed, phase, size, warmth */
+uniform float uScale, uA, uMirror, uFloor;
+uniform vec3 uGold, uGoldHi, uLight;
+varying vec3 vCol;
+${FIRE}
+void main(){
+  vec3 p = position;
+  float t = uT * (0.05 + 0.08 * aF.x) + aF.y * 40.0;
+  p += vec3(sin(t * 1.3) + 0.5 * sin(t * 3.1), 0.6 * sin(t * 1.7 + 1.0) + 0.3 * sin(t * 4.3), cos(t * 1.1)) * 0.18;
+  p.y = max(p.y, uFloor + 0.05);
+  float f = fire(distance(p, uLight) * 0.35);
+  float glowT = pow(0.5 + 0.5 * sin(uT * (0.35 + 0.4 * aF.x) + aF.y * 70.0), 5.0);
+  if (uMirror > 0.5) p.y = 2.0 * uFloor - p.y;
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  float depth = max(-mv.z, 0.1);
+  gl_Position = projectionMatrix * mv;
+  float px = (0.02 + 0.026 * aF.z) * uScale / depth;
+  gl_PointSize = clamp(px, 1.5, 40.0);
+  vec3 c = mix(uGold, vec3(0.85, 0.95, 0.55), aF.w * 0.35);
+  vCol = c * (0.08 + 0.9 * glowT + 1.4 * f) * uA * clamp(px / 3.0, 0.3, 1.0) * (uMirror > 0.5 ? 0.35 : 1.0);
+  ${SAFE}
 }`;
 
-/* a column of soft light up the middle of each whirl, as if the knowledge rising there were lit from within */
-const PILLAR_VS = `
-uniform vec4 uCA[4], uCB[4]; uniform float uI;
-varying vec2 vQ;
+/* constellations in the far sky beside the painting (above it, on a tall screen): faint stars always; their lines
+   join only while a firing passes them, then let go */
+const CON_VS = `
+attribute vec3 aC;                          /* region (0 or 1), across, up: where in the sky region */
+attribute float aK;                         /* 0 a star, 1 a line's end */
+uniform vec4 uReg[2];                       /* x from, x to, y from, y to (on screen at the painting) */
+uniform float uScale, uA, uZ;
+uniform vec3 uLight, uGold;
+varying vec3 vCol;
+${FIRE}
 void main(){
-  int ci = int(uI + 0.5);
-  vec4 A = uCA[ci], B = uCB[ci];
-  vec4 mv = viewMatrix * vec4(A.x, A.y + A.w * 0.5, A.z, 1.0);
-  mv.xy += position.xy * vec2(B.y * 1.7, A.w * 1.25);
+  vec4 g = uReg[int(aC.x + 0.5)];
+  float k = (D_ - uZ) / D_;
+  vec3 p = vec3(mix(g.x, g.y, aC.y) * k, mix(g.z, g.w, aC.z) * k, uZ);
+  vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  vQ = position.xy * 2.0;
-}`;
-const PILLAR_FS = `
-uniform vec3 uGold; uniform float uA, uFlash, uT, uI;
-varying vec2 vQ;
-void main(){
-  float a = exp(-vQ.x * vQ.x * 7.0) * 0.7 + exp(-vQ.x * vQ.x * 60.0) * 0.5;
-  a *= smoothstep(1.0, 0.55, abs(vQ.y)) * (0.85 + 0.15 * sin(vQ.y * 5.0 - uT * 0.8 + uI * 2.0));
-  gl_FragColor = vec4(uGold * a * uA * (0.055 + 0.06 * uFlash), 1.0);
-}`;
+  gl_PointSize = clamp(0.03 * uScale / max(-mv.z, 0.1), 1.5, 4.0);
+  /* a firing reaches it, joins it, and lets it go over a second or two */
+  float d = distance(p, uLight) * 0.09, f = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec4 q = uP[i];
+    float age = uT - q.x - d / q.z;
+    if (q.y <= 0.0 || age < 0.0) continue;
+    f += q.y * smoothstep(0.0, 0.25, age) * exp(-age * 0.8);
+  }
+  vCol = (aK > 0.5 ? mix(uGold, vec3(0.7, 0.85, 1.0), 0.6) * 1.8 * min(f, 1.2) : vec3(0.75, 0.85, 1.0) * (0.35 + 0.9 * f)) * uA;
+}`.replace(/D_/g, D.toFixed(2));
+const LINE1_FS = `varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol, 1.0); }`;
 
 /* the cosmos overhead and behind: stars, and a few nebulae as great soft clouds */
 const STAR_VS = `
@@ -428,7 +403,7 @@ void main(){
   if (r > 1.0) discard;
   vec2 p = q * 3.0 + vSeed * 7.0;
   float n = n2(p + vec2(uT * 0.01, 0.0)) * 0.6 + n2(p * 2.3 - uT * 0.015) * 0.3 + n2(p * 5.1) * 0.1;
-  gl_FragColor = vec4(vCol * pow(1.0 - r, 2.0) * smoothstep(0.3, 0.9, n), 1.0);
+  gl_FragColor = vec4(vCol * pow(1.0 - r, 2.0) * smoothstep(0.3, 0.9, n) * (0.8 + 0.25 * sin(uT * 0.21 + vSeed * 3.0)), 1.0);
 }`;
 /* motes of dust in the room's air, catching the crystal's light */
 const DUST_VS = `
@@ -484,10 +459,10 @@ export function createRoom(THREE, o) {
   const ext = renderer.extensions, gl2 = renderer.capabilities.isWebGL2;
   const halfRT = gl2 && (ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float"));
   const small = Math.min(W, H) < 620;
-  const tier = soft ? { name: "basic", motes: 6144, nodes: 700, leaves: 200, stars: 900, dust: 200, levels: 0, rays: false, dprMax: 1 }
-    : !small && halfRT ? { name: "high", motes: 28672, nodes: 1500, leaves: 720, stars: 3500, dust: 700, levels: 5, rays: true, dprMax: 1.5 }
-    : halfRT ? { name: "mid", motes: 16384, nodes: 1100, leaves: 480, stars: 2200, dust: 450, levels: 5, rays: true, dprMax: 1.5 }
-    : { name: "low", motes: 10240, nodes: 900, leaves: 320, stars: 1500, dust: 300, levels: 4, rays: false, dprMax: 1.25 };
+  const tier = soft ? { name: "basic", motes: 6144, nodes: 700, flies: 50, stars: 900, dust: 200, levels: 0, rays: false, dprMax: 1 }
+    : !small && halfRT ? { name: "high", motes: 28672, nodes: 1500, flies: 220, stars: 3500, dust: 700, levels: 5, rays: true, dprMax: 1.5 }
+    : halfRT ? { name: "mid", motes: 16384, nodes: 1100, flies: 150, stars: 2200, dust: 450, levels: 5, rays: true, dprMax: 1.5 }
+    : { name: "low", motes: 10240, nodes: 900, flies: 100, stars: 1500, dust: 300, levels: 4, rays: false, dprMax: 1.25 };
   const DPR_STEPS = [0.6, 0.75, 1, 1.25, 1.5];
   let dpr = Math.min(o.dpr || 1, tier.dprMax);
   dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6;
@@ -535,40 +510,69 @@ export function createRoom(THREE, o) {
     put(new THREE.Points(g, glow(STAR_VS, MOTE_FS, { uT, uScale, uA: uRoom })), -6);
     /* nebulae, in the painting's own colours */
     const NB = [[-4.5, 4.2, -12, 7, 0.5, 0.22, 0.2], [5, 5.5, -14, 8, 0.45, 0.2, 0.28], [-7.5, 1.0, -11, 6, 0.12, 0.2, 0.5],
-      [7.5, 0.6, -12, 6.5, 0.15, 0.22, 0.5], [0.8, 7.5, -15, 9, 0.35, 0.18, 0.35], [-2.5, 6.5, -10, 5, 0.18, 0.26, 0.55]];
+      [7.5, 0.6, -12, 6.5, 0.15, 0.22, 0.5], [0.8, 7.5, -15, 9, 0.35, 0.18, 0.35], [-2.5, 6.5, -10, 5, 0.18, 0.26, 0.55],
+      [-11, 3.0, -13, 8, 0.4, 0.16, 0.45], [11.5, 2.2, -13, 8.5, 0.16, 0.18, 0.5], [-9, -0.2, -16, 7, 0.1, 0.16, 0.4], [9.5, 0.0, -17, 7, 0.35, 0.16, 0.3]];
     const np = new Float32Array(NB.length * 3), ns = new Float32Array(NB.length * 4), nb = new Float32Array(NB.length);
-    NB.forEach((q, i) => { np.set(q.slice(0, 3), i * 3); ns.set([q[3], R() * 10, q[4] * 0.06, q[5] * 0.06], i * 4); nb[i] = q[6] * 0.06; });
+    NB.forEach((q, i) => { const k = i > 5 ? 0.09 : 0.06; np.set(q.slice(0, 3), i * 3); ns.set([q[3], R() * 10, q[4] * k, q[5] * k], i * 4); nb[i] = q[6] * k; });
     const ng = new THREE.BufferGeometry();
     ng.setAttribute("position", new THREE.BufferAttribute(np, 3)); ng.setAttribute("aS", new THREE.BufferAttribute(ns, 4)); ng.setAttribute("aB", new THREE.BufferAttribute(nb, 1));
     put(new THREE.Points(ng, glow(NEB_VS, NEB_FS, { uT, uScale, uA: uRoom })), -7);
   }
 
-  /* the leaves and books: one grid, drawn for every one of them, twice (behind the painting's plane, and in front) */
-  const leafGeo = new THREE.InstancedBufferGeometry(), uSizeK = { value: 1 }, uCA = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(9, 0, 0, 1)) }, uCB = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0.1, 0.3, 2, 1)) };
+  /* the water, from the painting's foot to the horizon */
+  const FLOOR = -1.0;
+  const rtPrev = new THREE.WebGLRenderTarget(1, 1, { type: halfRT ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
+  const uVP = { value: new THREE.Matrix4() };
   {
-    const CU = 9, CV = 7, uv = [], idx = [];
-    for (let j = 0; j < CV; j++) for (let i = 0; i < CU; i++) uv.push(i / (CU - 1) * 2 - 1, j / (CV - 1));
-    for (let j = 0; j < CV - 1; j++) for (let i = 0; i < CU - 1; i++) { const a = j * CU + i; idx.push(a, a + 1, a + CU, a + 1, a + CU + 1, a + CU); }
-    const n = tier.leaves, g = leafGeo, iA = new Float32Array(n * 4), iB = new Float32Array(n * 4);
-    g.setAttribute("aUV", new THREE.BufferAttribute(new Float32Array(uv), 2));
-    g.setIndex(idx);
-    for (let i = 0; i < n; i++) {
-      iA.set([i % 4, R(), 1.0, (0.1 + R() * 0.05) * (i % 4 < 2 ? 1.15 : 1.0)], i * 4);
-      iB.set([R(), R(), R(), R()], i * 4);
+    const g = new THREE.PlaneGeometry(90, 34);
+    g.rotateX(-Math.PI / 2); g.translate(0, FLOOR, 2.4 - 17);
+    put(new THREE.Mesh(g, new THREE.ShaderMaterial({
+      vertexShader: WATER_VS, fragmentShader: WATER_FS, transparent: true, depthTest: false, depthWrite: false,
+      uniforms: { tPrev: { value: rtPrev.texture }, uVP, uT, uP, uLight, uGold, uFlash, uA: uLib, uFloor: { value: FLOOR } },
+    })), -3);
+  }
+  /* fireflies, and their reflections */
+  const flyHome = [];
+  let flyGeo;
+  {
+    const n = tier.flies, pos = new Float32Array(n * 3), f = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { for (let k = 0; k < 4; k++) f[i * 4 + k] = R(); flyHome.push([R(), R(), R(), i % 2 ? 1 : -1]); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("aF", new THREE.BufferAttribute(f, 4));
+    for (const m of [1, 0]) put(new THREE.Points(g, glow(FLY_VS, GLOW_FS, { uT, uP, uScale, uGold, uGoldHi, uLight, uA: uLib, uMirror: { value: m }, uFloor: { value: FLOOR } })), m ? -2 : 8);
+    flyGeo = g;
+  }
+  /* constellations: little random walks in two regions of the sky */
+  const uReg = { value: [new THREE.Vector4(), new THREE.Vector4()] };
+  {
+    const pts = [], seg = [];
+    for (let c = 0; c < 10; c++) {
+      const reg = c % 2;
+      let a = 0.1 + R() * 0.8, b = 0.15 + R() * 0.75, ang = R() * 6.28;
+      const n = 4 + Math.floor(R() * 3), mine = [];
+      for (let i = 0; i < n; i++) {
+        mine.push([reg, a, b]);
+        ang += (R() - 0.5) * 1.8;
+        const st = 0.07 + R() * 0.08;
+        a = clamp(a + Math.cos(ang) * st, 0.03, 0.97); b = clamp(b + Math.sin(ang) * st * 1.4, 0.05, 0.97);
+      }
+      for (let i = 0; i < mine.length; i++) {
+        pts.push(...mine[i]);
+        if (i) seg.push(...mine[i - 1], ...mine[i]);
+        if (i > 1 && R() < 0.25) seg.push(...mine[i - 2], ...mine[i]);
+      }
     }
-    g.setAttribute("iA", new THREE.InstancedBufferAttribute(iA, 4));
-    g.setAttribute("iB", new THREE.InstancedBufferAttribute(iB, 4));
-    g.instanceCount = n;
-    for (const side of [0, 1]) {
-      const mat = new THREE.ShaderMaterial({
-        vertexShader: LEAF_VS, fragmentShader: LEAF_FS, transparent: true, depthTest: true, depthWrite: true, side: THREE.DoubleSide,
-        extensions: { derivatives: true },
-        uniforms: { uT, uP, uCA, uCB, uLight, uFlash, uGold, uGoldHi, uA: uLib, uSizeK, uSide: { value: side }, uFocus: { value: D } },
-      });
-      put(new THREE.Mesh(g, mat), side ? 7 : -3);
-    }
-    const pg = new THREE.PlaneGeometry(1, 1);
-    for (let i = 0; i < 4; i++) put(new THREE.Mesh(pg, glow(PILLAR_VS, PILLAR_FS, { uT, uCA, uCB, uGold, uFlash, uA: uLib, uI: { value: i } })), -5);
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts.length), 3));
+    pg.setAttribute("aC", new THREE.BufferAttribute(new Float32Array(pts), 3));
+    pg.setAttribute("aK", new THREE.BufferAttribute(new Float32Array(pts.length / 3), 1));
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(seg.length), 3));
+    lg.setAttribute("aC", new THREE.BufferAttribute(new Float32Array(seg), 3));
+    lg.setAttribute("aK", new THREE.BufferAttribute(new Float32Array(seg.length / 3).fill(1), 1));
+    const u = { uT, uP, uScale, uLight, uGold, uReg, uA: uRoom, uZ: { value: -9 } };
+    put(new THREE.Points(pg, glow(CON_VS, MOTE_FS, u)), -6);
+    put(new THREE.LineSegments(lg, glow(CON_VS, LINE1_FS, u)), -6);
   }
 
   /* the painting */
@@ -673,7 +677,8 @@ export function createRoom(THREE, o) {
   const raysMat = pass(RAYS_FS, { tSrc: { value: null }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uAmt: { value: 0.2 } }, { blending: THREE.AdditiveBlending, transparent: true });
   const finMat = pass(FINISH_FS, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.7 }, uTime: uT, uRes: { value: new THREE.Vector2(1, 1) } });
   const rtOpts = { type: halfRT ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
-  const rtScene = new THREE.WebGLRenderTarget(1, 1, Object.assign({}, rtOpts, { depthBuffer: true }));
+  const rtScene = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const copyMat = pass(COPY_FS, { tSrc: { value: null } });
   const mips = [];
   for (let i = 0; i < Math.max(tier.levels, 1); i++) mips.push(new THREE.WebGLRenderTarget(1, 1, rtOpts));
   function draw(mat, target, clear) {
@@ -686,6 +691,8 @@ export function createRoom(THREE, o) {
     renderer.setRenderTarget(rtScene);
     renderer.clear();
     renderer.render(scene, cam);
+    copyMat.uniforms.tSrc.value = rtScene.texture;
+    draw(copyMat, rtPrev);
     const n = tier.levels;
     if (bloomOn && n) {
       preMat.uniforms.tSrc.value = rtScene.texture;
@@ -711,13 +718,14 @@ export function createRoom(THREE, o) {
     finMat.uniforms.uBloom.value = b;
   }
 
-  /* ---------- framing: the whole painting on a wide screen, the whirls down both sides; on a tall one, most of it, the whirls under it ---------- */
-  let halfH = 1, shiftX = 0, tanH = 0.3;
+  /* ---------- framing: the whole painting on a wide screen, the water and the night beside it; on a tall one, most of it, the water under it ---------- */
+  let halfH = 1, shiftX = 0, shiftY = 0, tanH = 0.3;
   function sizes() {
     const w = Math.max(1, Math.round(W * dpr)), h = Math.max(1, Math.round(H * dpr));
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
     rtScene.setSize(w, h);
+    rtPrev.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
     for (let i = 0; i < mips.length; i++) mips[i].setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1)));
     finMat.uniforms.uRes.value.set(w, h);
     netU.uRes.value.set(w / 2, h / 2);
@@ -726,40 +734,30 @@ export function createRoom(THREE, o) {
   }
   function layout() {
     const A = W / H;
-    halfH = Math.max(1.0, 0.72 / A);
+    /* on a wide screen, a band of the water below the painting, to hold its reflection */
+    halfH = A >= 1.0 ? 1.17 : Math.max(1.0, 0.72 / A);
+    shiftY = A >= 1.0 ? -0.13 : 0;
     shiftX = A < 0.9 ? -0.05 : 0;
     tanH = halfH / D;
     cam.aspect = A;
     cam.fov = 2 * Math.atan(tanH) * 180 / Math.PI;
-    cam.setViewOffset(W, H, (shiftX / (halfH * A)) * W / 2, 0, W, H);
+    cam.setViewOffset(W, H, (shiftX / (halfH * A)) * W / 2, (-shiftY / halfH) * H / 2, W, H);
     cam.updateProjectionMatrix();
     sizes();
-    whirls(A);
+    ambience(A);
   }
-  /* where the whirls of leaves and books stand: in the screen's room beside the painting (or under it), near and far */
-  function whirls(A) {
-    uSizeK.value = A >= 1.0 ? 1 : 0.6;
-    leafGeo.instanceCount = Math.round(tier.leaves * (A >= 1.0 ? 1 : 0.6));
-    const hw = halfH * A, put4 = (i, xs, ys, z, hs, rin, rout, turns, dir) => {
-      const k = (D - z) / D;
-      uCA.value[i].set(xs * k, ys * k, z, hs * k);
-      uCB.value[i].set(rin * k, rout * k, turns, dir);
-    };
-    if (A >= 1.0) {
-      const band = Math.max(0.3, hw - 1);
-      for (const sd of [-1, 1]) {
-        const i = sd < 0 ? 0 : 1;
-        put4(i, sd * (1 + band * 0.55), -halfH * 1.05, 0.4, halfH * 2.1, band * 0.17, band * 0.45, 2, sd);
-        put4(i + 2, sd * (1 + band * 0.12), -halfH * 1.0, -2.6, halfH * 2.0, band * 0.12 + 0.06, band * 0.3 + 0.12, 3, -sd);
-      }
-    } else {
-      /* a tall screen: low whirls on the floor under the painting, near and far */
-      const room = Math.max(0.2, halfH - 1), foot = -halfH * 0.97;
-      put4(0, -hw * 0.3, foot, 0.25, room * 0.5, hw * 0.12, hw * 0.4, 1, 1);
-      put4(1, hw * 0.35, foot, -0.3, room * 0.45, hw * 0.12, hw * 0.42, 1, -1);
-      put4(2, hw * 0.05, foot + room * 0.05, -1.1, room * 0.5, hw * 0.18, hw * 0.55, 1, -1);
-      put4(3, -hw * 0.55, foot + room * 0.1, -2.0, room * 0.7, hw * 0.2, hw * 0.6, 1, 1);
-    }
+  /* where the fireflies wander and the constellations hang: in the dark beside the painting, or over and under it on a tall screen */
+  function ambience(A) {
+    const hw = halfH * A, wide = A >= 1.0, pos = flyGeo.attributes.position.array;
+    flyHome.forEach(([a, b, c, sd], i) => {
+      let x, y, z;
+      if (wide) { z = -3.5 + c * 4.6; const k = (D - z) / D, x0 = 1.08, x1 = Math.max(1.25, hw * 0.97); x = sd * (x0 + a * (x1 - x0)) * k; y = (-0.95 + b * 2.2) * k * halfH; }
+      else { z = -0.8 + c * 1.9; const k = (D - z) / D; x = (a * 2 - 1) * hw * 0.9 * k; y = FLOOR + 0.08 + b * (halfH - 1) * 0.8 * k; }
+      pos.set([x, Math.max(y, FLOOR + 0.06), z], i * 3);
+    });
+    flyGeo.attributes.position.needsUpdate = true;
+    if (wide) { const x1 = Math.max(1.3, hw * 0.95); uReg.value[0].set(-x1, -1.06, 0.12, 0.98); uReg.value[1].set(1.06, x1, 0.1, 0.98); }
+    else { uReg.value[0].set(-hw * 0.95, -0.1, 1.04, halfH * 0.97); uReg.value[1].set(0.1, hw * 0.95, 1.04, halfH * 0.97); }
   }
   layout();
 
@@ -826,7 +824,7 @@ export function createRoom(THREE, o) {
     const ba = clock - lastBlink;
     picU.uBlink.value = lastBlink > 0 && ba < 0.34 ? 0.8 * Math.sin(Math.PI * ba / 0.34) : 0;
 
-    /* the eye drifts, and leans toward the pointer: the shelves, the stars and the circuitry move; the painting does not stretch */
+    /* the eye drifts, and leans toward the pointer: the water, the stars and the circuitry move; the painting does not stretch */
     const f = 1 - Math.exp(-dt * 2.2);
     eye.x += (aim.x - eye.x) * f; eye.y += (aim.y - eye.y) * f;
     const calm = sm(1.0, 4.0, tau);
@@ -836,6 +834,8 @@ export function createRoom(THREE, o) {
       D - 0.08 * sm(0.5, 6, tau));
     cam.lookAt(0, 0, 0);
     cam.updateMatrixWorld();
+    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     /* the pointer, on the painting: the circuitry under it glows */
     if (ptr.x < 5) {
       ray.set(ptr.x, ptr.y, 0.5).unproject(cam).sub(cam.position).normalize();
@@ -914,8 +914,8 @@ export function createRoom(THREE, o) {
       if (raf && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(raf);
       if (o.canvas && o.canvas.removeEventListener) o.canvas.removeEventListener("webglcontextlost", lost);
       for (const sc of [scene, post]) sc.traverse((obj) => { if (obj.geometry) obj.geometry.dispose(); if (obj.material) obj.material.dispose(); });
-      for (const m of [preMat, downMat, upMat, raysMat, finMat]) m.dispose();
-      tex.dispose(); rtScene.dispose(); mips.forEach((m) => m.dispose());
+      for (const m of [preMat, downMat, upMat, raysMat, finMat, copyMat]) m.dispose();
+      tex.dispose(); rtScene.dispose(); rtPrev.dispose(); mips.forEach((m) => m.dispose());
       renderer.dispose();
       if (renderer.forceContextLoss) renderer.forceContextLoss();
     },
