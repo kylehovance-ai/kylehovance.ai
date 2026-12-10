@@ -125,7 +125,7 @@ function build(o) {
   const media = (q) => { try { return win.matchMedia(q).matches; } catch (e) { return false; } };
   const coarse = media("(pointer: coarse)");
   const at = qs.has("pat") ? Math.max(0, parseFloat(qs.get("pat")) || 0) : null;
-  let THREE = null, J = null, Room = null, journey = null, room = null, pixels = null, figs = null, mask = null, owlPoints = null, variant = null, merlynPoints = null;
+  let THREE = null, J = null, Room = null, journey = null, room = null, pixels = null, figs = null, mask = null, owlPoints = null;
   let closed = false, skipping = false, timer = 0, jTimer = 0;
 
   const hushed = [];
@@ -164,7 +164,8 @@ function build(o) {
     const rect = journey && !skipping ? journey.crystalRect() : null;
     try {
       room = Room.createRoom(THREE, {
-        canvas: rCanvas, width: w, height: h, dpr: dprOf(), pixels, figures: figs, mask, owlPoints, variant, merlynPoints,   /* pass-7 variant: variant, merlynPoints */
+        canvas: rCanvas, width: w, height: h, dpr: dprOf(), pixels, figures: figs, mask, owlPoints,
+        merlynPoints: (n) => Room.merlynPointsOf(figs.merlyn, Room, n),   /* sampled only on the first click on the crystal */
         from: rect, jt: journey ? journey.time : 0,
         allowSoftware: qs.has("soft"),
         freezeAt: at != null && at >= J.T_FORM ? at - J.T_FORM : null,
@@ -208,9 +209,6 @@ function build(o) {
       pixels = pixelsOf(figs.merlyn, Room, 384);
       mask = maskOf(figs, Room, 192);
       owlPoints = owlPointsOf(figs.archimedes, Room, 6000);
-      /* pass-7 variant: ?ground=, ?fx=, ?motes=1 (preview only) */
-      variant = Room.variantOf ? Room.variantOf(win.location.search) : null;
-      if (variant && variant.motes) merlynPoints = Room.merlynPointsOf(figs.merlyn, Room, Math.min(w, h) < 620 ? 40000 : 150000);
       if (skipping) { enter(); return; }
       journey = J.createJourney(THREE, {
         canvas: jCanvas, width: w, height: h, dpr: dprOf(),

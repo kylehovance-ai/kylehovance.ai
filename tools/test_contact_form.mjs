@@ -199,15 +199,10 @@ test("Archimedes' murmuration flies, keeps above the water, and every bird lands
   for (let i = 0; i < n; i++) assert.ok(Math.abs(F.pos[i * 4] - home[i * 3]) < 1e-6 && Math.abs(F.pos[i * 4 + 1] - home[i * 3 + 1]) < 1e-6, "bird " + i + " in its place");
 });
 
-/* pass-7 variants (preview only): every ground and effect builds and runs without a browser, and the URL is read safely */
-test("the pass-7 variants: the URL is read safely, and each ground and effect runs to rest and fires", async () => {
+/* the effects around Merlyn run without a browser; Merlyn's motes are built only on the first click on the crystal */
+test("the room's effects run to rest, and Merlyn's motes are built only when the crystal is clicked", async () => {
   const THREE = await import("../vendor/three.module.min.js");
   const R = await import("../portal/room.js");
-  const v0 = R.variantOf("");
-  assert.equal(v0.ground, "water"); assert.equal(v0.fx.size, 0); assert.equal(v0.motes, false);
-  const v1 = R.variantOf("?ground=Nebula&fx=rays,bogus,dof&motes=1");
-  assert.equal(v1.ground, "nebula"); assert.deepEqual([...v1.fx].sort(), ["dof", "rays"]); assert.equal(v1.motes, true);
-  assert.equal(R.variantOf("?ground=<script>").ground, "water", "an unknown ground is pass 6");
   let bad = 0;
   const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, setRenderTarget() {}, clear() {}, dispose() {},
     capabilities: { isWebGL2: true }, extensions: { has: () => true },
@@ -220,15 +215,25 @@ test("the pass-7 variants: the URL is read safely, and each ground and effect ru
       } });
     } };
   const pixels = tracedPicture(128), mask = (u, v) => u > 0.2 && u < 0.8 && v > 0.15;
-  const merlynPoints = { n: 500, pos: new Float32Array(1000).map((_, i) => 0.2 + (i % 7) * 0.08), rgb: new Uint8Array(1500).fill(120) };
-  for (const q of ["?ground=dissolve", "?ground=starmap", "?ground=nebula", "?ground=dissolve&fx=smoke,rays,dof,aurora&motes=1", "?fx=dof&motes=1"]) {
-    const variant = R.variantOf(q);
-    const room = R.createRoom(THREE, { renderer, width: 1280, height: 800, pixels, mask, merlynPoints, variant });
-    for (let i = 0; i < 60 * 6; i++) room.step(1 / 60);
-    room.pointer(0.8, -0.5); room.pulse();
-    for (let i = 0; i < 60 * 3; i++) room.step(1 / 60);
-    assert.equal(bad, 0, q + ": no NaN in any uniform");
-    assert.ok(room.info().variant !== undefined, q);
-    room.dispose();
+  let built = 0;
+  const merlynPoints = (n) => { built++; return { n: 500, pos: new Float32Array(1000).map((_, i) => 0.2 + (i % 7) * 0.08), rgb: new Uint8Array(1500).fill(120) }; };
+  const room = R.createRoom(THREE, { renderer, width: 1280, height: 800, pixels, mask, merlynPoints });
+  for (let i = 0; i < 60 * 6; i++) room.step(1 / 60);
+  assert.match(room.info().effects, /fade:\d+ smoke:\d+ aurora rays/);
+  room.pointer(0.95, 0.95); room.pulse(); room.step(1 / 60);
+  assert.equal(built, 0, "a click on the room does not build Merlyn's motes");
+  let hit = null;
+  for (let y = -1; y <= 1 && !hit; y += 0.02) for (let x = -1; x <= 1 && !hit; x += 0.02) {
+    room.pointer(x, y); room.pulse(); room.step(1 / 60);
+    if (built) hit = [x, y];
   }
+  assert.ok(hit, "a click on the crystal builds them");
+  assert.equal(built, 1);
+  assert.match(room.info().effects, /motes:500/);
+  for (let i = 0; i < 60 * 2; i++) room.step(1 / 60);
+  room.pointer(hit[0], hit[1]); room.pulse();
+  for (let i = 0; i < 60 * 6; i++) room.step(1 / 60);
+  assert.equal(built, 1, "built once only");
+  assert.equal(bad, 0, "no NaN in any uniform");
+  room.dispose();
 });

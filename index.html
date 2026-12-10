@@ -2617,9 +2617,9 @@
             const pr = g.createProgram();
             g.attachShader(pr, sh(g.VERTEX_SHADER, "attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}"));
             g.attachShader(pr, sh(g.FRAGMENT_SHADER, "precision mediump float;uniform sampler2D t;uniform vec4 d[8];uniform float a;varying vec2 v;" +
-              "void main(){vec2 o=vec2(0.);float s=0.;for(int i=0;i<8;i++){vec4 q=d[i];vec2 p=v-q.xy;float r=length(p)+1e-4;float k=r-q.z*.3;" +
-              "float w=q.w*exp(-k*k*500.)*exp(-q.z*1.5)*sin(k*130.);o+=p/r*w;s+=w;}" +
-              "vec4 c=texture2D(t,v+o*.014);c.rgb+=vec3(.95,.78,.45)*max(s,0.)*.16;gl_FragColor=c*a;}"));
+              "void main(){vec2 o=vec2(0.);float s=0.;for(int i=0;i<8;i++){vec4 q=d[i];vec2 p=v-q.xy;float r=length(p)+1e-4;float k=r-q.z*.13;" +
+              "float w=q.w*exp(-k*k*380.)*exp(-q.z*.75)*sin(k*95.);o+=p/r*w;s+=w;}" +
+              "vec4 c=texture2D(t,v+o*.011);c.rgb+=vec3(.95,.78,.45)*max(s,0.)*.16;gl_FragColor=c*a;}"));
             g.linkProgram(pr);
             if (!g.getProgramParameter(pr, g.LINK_STATUS)) return null;
             g.useProgram(pr);
@@ -2647,7 +2647,7 @@
               let live = false;
               for (let i = 0; i < 8; i++) {
                 const age = born[i] == null ? 9 : (now - born[i]) / 1000;
-                D[i * 4 + 2] = age; if (age < 2.6) live = true;
+                D[i * 4 + 2] = age; if (age < 5.2) live = true;
               }
               if (!live || !seen || document.querySelector(".portal")) { run = 0; cv.classList.remove("on"); return; }
               frameOf();
@@ -2667,8 +2667,8 @@
               move(x, y) {
                 const t = performance.now(), dx = x - lx, dy = y - ly, dd = Math.hypot(dx, dy);
                 if (lx < 0) { lx = x; ly = y; lt = t; return; }
-                if (dd < layer.offsetWidth * 0.045 && t - lt < 160) return;
-                api.drop(x, y, Math.min(1, 0.35 + dd / Math.max(1, t - lt) * 0.25));
+                if (dd < layer.offsetWidth * 0.06 && t - lt < 300) return;
+                api.drop(x, y, Math.min(0.85, 0.3 + dd / Math.max(1, t - lt) * 0.18));
                 lx = x; ly = y; lt = t;
               },
             };
