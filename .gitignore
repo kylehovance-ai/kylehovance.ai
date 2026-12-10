@@ -1,2 +1,5 @@
 __pycache__/
 .DS_Store
+
+# local preview screenshots and pages (never committed: committed files deploy)
+shots/

@@ -1,5 +1,5 @@
 /* The portal: a dialog that opens over the page when a visitor asks to talk to Kyle.
-   It plays the journey (portal/journey.js, on three.js) and ends at the contact form.
+   It plays the journey (portal/journey.js, on three.js) and ends at the contact form. Any key or click skips it.
    Loaded only on that click. If anything is missing or slow (reduced motion, no WebGL, a weak device,
    a failed download, an error) the form simply fades in over a still background.
    Back and Escape always work. Nothing is stored and nothing is sent until the form is submitted. */
@@ -26,7 +26,6 @@ function styles() {
 const MARKUP = `
 <canvas class="portal-canvas" aria-hidden="true"></canvas>
 <svg class="arrive-crystal" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><use href="#crystal-8" /></svg>
-<div class="arrive-crystal-live" aria-hidden="true"><canvas></canvas></div>
 <div class="portal-vignette" aria-hidden="true"></div>
 <div class="portal-ember" aria-hidden="true"></div>
 <div class="portal-flash" aria-hidden="true"></div>
@@ -58,8 +57,7 @@ function build(o) {
   const qs = new URLSearchParams(win.location.search);
   const media = (q) => { try { return win.matchMedia(q).matches; } catch (e) { return false; } };
   const coarse = media("(pointer: coarse)");
-  let journey = null, arrived = false, closed = false, timer = 0, live = null, liveTimer = 0;
-  const liveEl = $(".arrive-crystal-live");
+  let journey = null, arrived = false, closed = false, timer = 0;
 
   /* everything behind the dialog goes quiet while it is open */
   const hushed = [];
@@ -85,25 +83,6 @@ function build(o) {
       root.appendChild(tag);
     }
   }
-  function placeLive() {
-    if (!journey || !journey.crystalRect) return false;
-    const c = journey.crystalRect(), size = Math.round(c.unit * 4);
-    if (!(size > 40)) return false;
-    Object.assign(liveEl.style, { left: Math.round(c.x - size / 2) + "px", top: Math.round(c.y - size / 2) + "px",
-      width: size + "px", height: size + "px", marginLeft: "0" });
-    return true;
-  }
-  function goLive() {
-    if (closed || live) return;
-    import(here("./crystal.js")).then((m) => {
-      if (closed || live) return;
-      placeLive();
-      live = m.mountCrystal(liveEl);
-      void liveEl.offsetWidth;
-      root.classList.add("has-live-crystal");
-      if (journey && journey.fadeCrystal) journey.fadeCrystal(0.9);
-    }).catch((e) => { try { console.info("[portal] live crystal unavailable:", e && e.message); } catch (x) {} });
-  }
   function arrive() {
     if (arrived || closed) return;
     arrived = true;
@@ -114,8 +93,7 @@ function build(o) {
     root.classList.add("is-arrived");
     void arriveEl.offsetWidth;
     arriveEl.classList.add("is-in");
-    /* the hero's own crystal takes over: same form, same slow turn, leaning toward the mouse */
-    liveTimer = setTimeout(goLive, journey ? 500 : 0);
+    /* the swarm stays as the crystal it became (Kyle: the swarm morphs into different objects); the home page keeps its own */
     /* focus goes into the form; on touch screens it goes to the form's heading, so the keyboard doesn't cover the arrival */
     if (coarse) title.focus({ preventScroll: true }); else form.focusFirst();
   }
@@ -146,7 +124,6 @@ function build(o) {
         canvas: canvas, width: w, height: h,
         dpr: Math.min(win.devicePixelRatio || 1, coarse ? 1.5 : 2),
         origin: [cx / w * 2 - 1, 1 - cy / h * 2],
-        artUrl: here("../cinema-poster.jpg"),
         allowSoftware: qs.has("soft"),
         freezeAt: qs.has("at") ? parseFloat(qs.get("at")) || 0 : null,
         onFlash: (v) => { flash.style.opacity = v < 0.004 ? "0" : v.toFixed(3); },
@@ -162,10 +139,11 @@ function build(o) {
   function teardown() {
     if (closed) return;
     closed = true;
-    clearTimeout(timer); clearTimeout(liveTimer);
-    if (live) { try { live.destroy(); } catch (e) {} live = null; }
+    clearTimeout(timer);
     if (journey) { try { journey.dispose(); } catch (e) {} journey = null; }
     d.removeEventListener("keydown", onKey, true);
+    root.removeEventListener("pointerdown", onPointer, true);
+    root.removeEventListener("click", onClick, true);
     win.removeEventListener("resize", onResize);
     hushed.forEach((h) => { h[0].inert = h[1]; if (h[2] === null) h[0].removeAttribute("aria-hidden"); else h[0].setAttribute("aria-hidden", h[2]); });
     d.documentElement.style.overflow = overflow;
@@ -179,6 +157,12 @@ function build(o) {
   }
   function onKey(ev) {
     if (ev.key === "Escape") { ev.preventDefault(); if (arrived) close(); else doSkip(); return; }
+    /* during the ride, any key (not a lone modifier, not a held repeat) goes straight to the form */
+    if (!arrived) {
+      if (ev.repeat || /^(Shift|Control|Alt|Meta|CapsLock|Fn)$/.test(ev.key)) return;
+      if (!(ev.metaKey || ev.ctrlKey || ev.altKey)) ev.preventDefault(); /* browser shortcuts still work */
+      doSkip(); return;
+    }
     if (ev.key !== "Tab") return;
     const list = Array.prototype.filter.call(
       root.querySelectorAll('a[href], button:not([disabled]), input:not([tabindex="-1"]), select, textarea'),
@@ -189,10 +173,24 @@ function build(o) {
     else if (ev.shiftKey && at === first) { ev.preventDefault(); last.focus(); }
     else if (!ev.shiftKey && at === last) { ev.preventDefault(); first.focus(); }
   }
-  function onResize() { if (journey) { journey.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); if (live) placeLive(); } }
+  /* during the ride, any click or tap goes straight to the form; the click that follows is swallowed, so it
+     can't land on a field that has just appeared under the finger */
+  let swallowUntil = 0;
+  function onPointer(ev) {
+    if (arrived) return;
+    if (ev.button > 0) return;
+    swallowUntil = Date.now() + 700;
+    doSkip();
+  }
+  function onClick(ev) {
+    if (Date.now() < swallowUntil) { ev.preventDefault(); ev.stopPropagation(); swallowUntil = 0; }
+  }
+  function onResize() { if (journey) { journey.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); } }
 
   d.addEventListener("keydown", onKey, true);
   win.addEventListener("resize", onResize);
+  root.addEventListener("pointerdown", onPointer, true);
+  root.addEventListener("click", onClick, true);
   skip.addEventListener("click", doSkip);
   $(".portal-close").addEventListener("click", close);
 

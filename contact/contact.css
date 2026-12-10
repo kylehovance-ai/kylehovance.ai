@@ -39,7 +39,7 @@
   .arrive-crystal { left: 50%; top: 3rem; width: min(64vw, 20rem); margin-left: max(-32vw, -10rem); opacity: 0.3; }
 }
 
-/* the live crystal (portal/crystal.js): the hero's own, placed over the journey's crystal, then taking its place */
+/* the live crystal (portal/crystal.js), the hero's own, on the contact page when it is opened directly; after the journey the swarm stays as its crystal */
 .arrive-crystal-live {
   position: absolute; left: 6%; top: 8%; width: min(38vw, 31rem); aspect-ratio: 1;
   pointer-events: none; opacity: 0; transition: opacity 0.9s ease;

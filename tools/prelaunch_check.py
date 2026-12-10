@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ALWAYS_NOINDEX = {"404.html"}
-SKIP_DIRS = {".git", "tools", "node_modules"}
+SKIP_DIRS = {".git", "tools", "node_modules", "shots"}   # shots/: local preview screenshots and pages, never committed
 
 
 class RobotsMeta(HTMLParser):
