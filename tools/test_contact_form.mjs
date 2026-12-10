@@ -95,20 +95,36 @@ test("the journey runs start to finish without a browser (fake renderer)", async
   k.dispose();
 });
 
-test("the room's relief: the sky is far, then the shelves, the wizard, the owl, and his hand and the crystal nearest", async () => {
-  const R = await import("../portal/room.js");
-  const rel = R.buildRelief(128);
-  const at = (x, y) => rel.depth[Math.floor(y * 128) * 128 + Math.floor(x * 128)];
-  const sky = at(0.7, 0.08), shelf = at(0.08, 0.5), robe = at(0.5, 0.62), owl = at(0.3, 0.45), hand = at(0.6, 0.94), gem = at(0.589, 0.775);
-  assert.ok(sky < 0.05, "sky " + sky);
-  assert.ok(sky < shelf && shelf < robe && robe < owl && owl < hand && hand <= gem + 0.02, [sky, shelf, robe, owl, hand, gem].join(" "));
-  assert.ok(rel.robe[Math.floor(0.62 * 128) * 128 + 64] > 0.9 && rel.sky[Math.floor(0.08 * 128) * 128 + 90] > 0.9, "the robe and sky masks");
-  /* from the resting eye the relief is exactly the flat picture: each place lies on its own ray */
-  for (const [x, y] of [[0.1, 0.1], [0.589, 0.775], [0.3, 0.4], [0.95, 0.9]]) {
-    const p = R.placeOf(rel, x, y, [0, 0, 0]), D = 3.2;
-    const sx = p[0] * D / (D - p[2]), sy = p[1] * D / (D - p[2]);
-    assert.ok(Math.abs(sx - (x * 2 - 1)) < 1e-9 && Math.abs(sy - (1 - y * 2)) < 1e-9, `${x},${y}`);
+/* a test picture: a dark sky, with gold traces down his robe from the crystal to his face, and across it */
+function tracedPicture(n) {
+  const data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) data.set([10, 14, 40, 255], i * 4);
+  const dot = (x, y) => { const i = Math.round(y * n) * n + Math.round(x * n); data.set([220, 170, 70, 255], i * 4); };
+  for (let y = 0.3; y <= 0.86; y += 0.5 / n) dot(0.56, y);
+  for (let x = 0.38; x <= 0.57; x += 0.5 / n) dot(x, 0.5);
+  return { width: n, height: n, data };
+}
+
+test("Merlyn's circuitry is found on his traces, and the crystal's fire reaches his eyes along them", async () => {
+  const N = await import("../portal/network.js");
+  const px = tracedPicture(256);
+  const net = N.buildNetwork(px, { nodes: 60, seed: 3 });
+  assert.ok(net.n >= 20 && net.n < 120, "nodes " + net.n);
+  const gold = (x, y) => { let best = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+    const i = (Math.floor(y * 256) + b) * 256 + Math.floor(x * 256) + a; best = Math.max(best, px.data[i * 4]); } return best > 200; };
+  let eyes = 0;
+  for (let k = 0; k < net.n; k++) {
+    assert.ok(Number.isFinite(net.dist[k]) && net.dist[k] >= 0, "distance " + k);
+    if (net.eye[k]) { eyes++; continue; }
+    const cell = (v) => (Math.floor(v * 128) + 0.5) / 128;   /* the mask is kept at 128 a side */
+    assert.ok(N.onWizard(cell(net.x[k]), cell(net.y[k])) && gold(net.x[k], net.y[k]), `node ${k} at ${net.x[k]},${net.y[k]} is on a trace`);
   }
+  assert.ok(eyes >= 2, "his eyes hold stars");
+  for (let e = 0; e < net.kind.length; e++) assert.ok(net.edges[e * 2] < net.n && net.edges[e * 2 + 1] < net.n && net.kind[e] <= 1);
+  const nearest = (x, y) => { let b = 0, bd = 9; for (let k = 0; k < net.n; k++) { const d = Math.hypot(net.x[k] - x, net.y[k] - y); if (d < bd && !net.eye[k]) { bd = d; b = k; } } return b; };
+  const low = net.dist[nearest(0.56, 0.66)], mid = net.dist[nearest(0.56, 0.5)], high = net.dist[nearest(0.56, 0.33)];
+  assert.ok(low < mid && mid < high && high <= net.maxDist, [low, mid, high].join(" "));
+  assert.ok(net.dist[nearest(0.4, 0.5)] > mid, "across the robe is further than its middle");
 });
 
 test("the room runs start to rest without a browser (fake renderer), and skips, resizes and disposes", async () => {
@@ -127,10 +143,7 @@ test("the room runs start to rest without a browser (fake renderer), and skips, 
       } });
       for (const v of cam.projectionMatrix.elements.concat(cam.matrixWorld.elements)) if (!Number.isFinite(v)) bad++;
     } };
-  /* a small picture: a dark sky over a gold middle */
-  const n = 32, data = new Uint8Array(n * n * 4);
-  for (let i = 0; i < n * n; i++) { const g = (i / n) > n / 2; data.set(g ? [200, 160, 80, 255] : [10, 14, 40, 255], i * 4); }
-  const pixels = { width: n, height: n, data };
+  const pixels = tracedPicture(128);
   const room = R.createRoom(THREE, { renderer, width: 1280, height: 800, dpr: 2, pixels, from: { x: 400, y: 300, unit: 120 }, jt: 6 });
   for (let i = 0; i < 60 * 6; i++) room.step(1 / 60);
   assert.equal(renders, 360);

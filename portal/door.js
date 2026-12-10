@@ -141,7 +141,7 @@ function build(o) {
       clearTimeout(timer);
       if (closed) return;
       THREE = m[0]; J = m[1]; Room = m[2]; image = m[3];
-      pixels = pixelsOf(image, 192);
+      pixels = pixelsOf(image, 384);
       if (skipping) { enter(); return; }
       journey = J.createJourney(THREE, {
         canvas: jCanvas, width: w, height: h, dpr: dprOf(),
