@@ -2,7 +2,7 @@
    The journey (portal/journey.js, the same ride as Talk to Kyle) carries you: the spark leaves the picture where you
    touched it, the swarm runs through the night wood and gathers into the crystal. Then the room (portal/room.js)
    takes the crystal over, and the swarm becomes the picture, in depth: Merlyn and Archimedes as cut-outs
-   (portal/figures/, fetched here, on the click), in a library the room builds around them.
+   (portal/figures/, fetched here, on the click), Archimedes as gold motes, in the room it builds around them.
    Loaded only on that click, with three.js. Any key or click during the ride goes straight to the room; Escape, Back
    or the close button leave it, and the page is where it was. If anything is missing or fails (reduced motion,
    no WebGL, data saver, a slow download, an error) the full-size picture opens instead, in the page's own viewer.
@@ -48,8 +48,19 @@ function figure(name) {
   const load = (ext) => { const im = new Image(); im.decoding = "async"; im.src = here(`./figures/${name}.${ext}`); return im.decode().then(() => im); };
   return load("avif").catch(() => load("webp"));
 }
+/* Archimedes' flight poses, for later: transparent pictures of the same owl (wings up, wings down, a glide), to sit
+   beside figures/archimedes.*. None yet, so none is fetched. When there are, each would be sampled as he is, by
+   owlPointsOf, to the same number of points, and passed to the room as o.owlPoses; in flight, the flock's lure would
+   carry one of them (each bird its own point in it, matched by rank of position), and the points would morph from
+   pose to pose, wingbeat by wingbeat, instead of murmurating (portal/flock.js: where its home() is used, a pose's
+   point in place of home). Not built: the list is the seam. */
+export const OWL_POSES = [
+  /* { name: "wings-up", src: "./figures/archimedes-wings-up" }, */
+  /* { name: "wings-down", src: "./figures/archimedes-wings-down" }, */
+  /* { name: "glide", src: "./figures/archimedes-glide" }, */
+];
 /* Archimedes as points (the room's owl of gold motes): n of them, where he is opaque, on the picture's square, each
-   with his brightness there and whether it is one of his eyes */
+   with his brightness there, whether it is one of his eyes, and whether it is on his edge */
 export function owlPointsOf(img, { FIGURES: F, REF, GAP, OWL_EYES }, n) {
   const f = F.archimedes;
   if (!f || !img) return null;

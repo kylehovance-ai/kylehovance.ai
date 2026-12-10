@@ -170,3 +170,31 @@ test("the room runs start to rest without a browser (fake renderer), and skips, 
   assert.ok(k.time >= R.T_REST, "skip goes straight to the room at rest");
   k.dispose();
 });
+
+test("Archimedes' murmuration flies, keeps above the water, and every bird lands in its own place", async () => {
+  const { createFlock } = await import("../portal/flock.js");
+  const n = 1500;
+  let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const home = new Float32Array(n * 3), seed = new Float32Array(n * 4), rank = new Float32Array(n);
+  for (let i = 0; i < n; i++) { home.set([-0.5 + (R() - 0.5) * 0.3, 0.1 + (R() - 0.5) * 0.5, 0.04], i * 3); for (let k = 0; k < 4; k++) seed[i * 4 + k] = R(); }
+  [...Array(n).keys()].sort((a, b) => home[a * 3 + 1] - home[b * 3 + 1]).forEach((k, r) => { rank[k] = r / n; });
+  const at = (i, out) => { out[0] = home[i * 3]; out[1] = home[i * 3 + 1]; out[2] = home[i * 3 + 2]; return out; };
+  const F = createFlock(n, rank, seed);
+  F.burst(at, [-0.5, 0.1, 0.04]);
+  const lure = [0, 0, 0], lureV = [0, 0, 0], floor = -0.94;
+  let far = 0, below = 0;
+  for (let k = 0; k < 60 * 14; k++) {
+    const t = k / 60, a = Math.min(t / 8, 1) * Math.PI * 2;
+    lure[0] = -0.5 - Math.sin(a) * 1.2; lure[1] = 0.1 + Math.sin(a) * 0.6; lure[2] = Math.sin(a) * -1.5;
+    F.step(1 / 60, t, { lure, lureV, tR: t > 8.5 ? 8.5 : Infinity, home: at, floor, avoid: [[0.1, 0.22, 0.3]], D: 3.2, size: 1 });
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 4; c++) assert.ok(Number.isFinite(F.pos[i * 4 + c]), "bird " + i + " is a number");
+      if (F.pos[i * 4 + 1] < floor) below++;
+    }
+    if (t > 3 && t < 5) far = Math.max(far, Math.hypot(F.centre()[0] + 0.5, F.centre()[1] - 0.1));
+  }
+  assert.ok(far > 0.5, "the flock leaves the perch (" + far.toFixed(2) + ")");
+  assert.equal(below, 0, "no bird goes under the water");
+  assert.ok(F.done(), "all landed: " + F.landed());
+  for (let i = 0; i < n; i++) assert.ok(Math.abs(F.pos[i * 4] - home[i * 3]) < 1e-6 && Math.abs(F.pos[i * 4 + 1] - home[i * 3 + 1]) < 1e-6, "bird " + i + " in its place");
+});
