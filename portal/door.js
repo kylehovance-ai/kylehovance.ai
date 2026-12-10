@@ -176,7 +176,7 @@ function build(o) {
     if (skipping) room.skip();
     root.classList.add("is-room");
     skipBtn.hidden = true;
-    say.textContent = "Merlyn and Archimedes, in their library under the stars. Press Escape to close.";
+    say.textContent = "Merlyn and Archimedes, under the stars. Press Escape to close.";
     if (journey) {
       journey.fadeCrystal(0.7);
       jTimer = setTimeout(() => { if (journey) { journey.dispose(); journey = null; } }, skipping ? 400 : 1300);
