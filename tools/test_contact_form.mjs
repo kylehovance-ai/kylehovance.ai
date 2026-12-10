@@ -198,3 +198,37 @@ test("Archimedes' murmuration flies, keeps above the water, and every bird lands
   assert.ok(F.done(), "all landed: " + F.landed());
   for (let i = 0; i < n; i++) assert.ok(Math.abs(F.pos[i * 4] - home[i * 3]) < 1e-6 && Math.abs(F.pos[i * 4 + 1] - home[i * 3 + 1]) < 1e-6, "bird " + i + " in its place");
 });
+
+/* pass-7 variants (preview only): every ground and effect builds and runs without a browser, and the URL is read safely */
+test("the pass-7 variants: the URL is read safely, and each ground and effect runs to rest and fires", async () => {
+  const THREE = await import("../vendor/three.module.min.js");
+  const R = await import("../portal/room.js");
+  const v0 = R.variantOf("");
+  assert.equal(v0.ground, "water"); assert.equal(v0.fx.size, 0); assert.equal(v0.motes, false);
+  const v1 = R.variantOf("?ground=Nebula&fx=rays,bogus,dof&motes=1");
+  assert.equal(v1.ground, "nebula"); assert.deepEqual([...v1.fx].sort(), ["dof", "rays"]); assert.equal(v1.motes, true);
+  assert.equal(R.variantOf("?ground=<script>").ground, "water", "an unknown ground is pass 6");
+  let bad = 0;
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, setRenderTarget() {}, clear() {}, dispose() {},
+    capabilities: { isWebGL2: true }, extensions: { has: () => true },
+    render(scene, cam) {
+      if (!cam.isPerspectiveCamera) return;
+      scene.traverse((o) => { if (o.material && o.material.uniforms) for (const u of Object.values(o.material.uniforms)) {
+        const v = u.value;
+        if (typeof v === "number" && !Number.isFinite(v)) bad++;
+        if (v && (v.isVector2 || v.isVector3 || v.isVector4)) for (const c of v.toArray()) if (!Number.isFinite(c)) bad++;
+      } });
+    } };
+  const pixels = tracedPicture(128), mask = (u, v) => u > 0.2 && u < 0.8 && v > 0.15;
+  const merlynPoints = { n: 500, pos: new Float32Array(1000).map((_, i) => 0.2 + (i % 7) * 0.08), rgb: new Uint8Array(1500).fill(120) };
+  for (const q of ["?ground=dissolve", "?ground=starmap", "?ground=nebula", "?ground=dissolve&fx=smoke,rays,dof,aurora&motes=1", "?fx=dof&motes=1"]) {
+    const variant = R.variantOf(q);
+    const room = R.createRoom(THREE, { renderer, width: 1280, height: 800, pixels, mask, merlynPoints, variant });
+    for (let i = 0; i < 60 * 6; i++) room.step(1 / 60);
+    room.pointer(0.8, -0.5); room.pulse();
+    for (let i = 0; i < 60 * 3; i++) room.step(1 / 60);
+    assert.equal(bad, 0, q + ": no NaN in any uniform");
+    assert.ok(room.info().variant !== undefined, q);
+    room.dispose();
+  }
+});
