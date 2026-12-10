@@ -622,6 +622,58 @@
         content: ""; display: inline-block; width: 1.5rem; height: 1px; margin-right: 0.75rem;
         vertical-align: middle; background: var(--gold);
       }
+      /* Why an amoeba?: the science, in a details element (in place without JS; a popover, or a sheet on phones, with it) */
+      .why { position: relative; margin-top: 1.6rem; }
+      .why > summary {
+        list-style: none; display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer;
+        padding: 0.45rem 1rem 0.45rem 0.65rem; border: 1px solid rgb(243 201 122 / 0.34); border-radius: 999px;
+        font-family: var(--sans); font-size: 0.72rem; font-weight: 500; letter-spacing: 0.24em; text-transform: uppercase; color: var(--cream);
+        transition: border-color 0.3s ease, box-shadow 0.3s ease;
+      }
+      .why > summary::-webkit-details-marker { display: none; }
+      .why > summary svg { width: 1.15rem; height: 1.15rem; fill: var(--gold-hot); }
+      .why > summary:hover, .why[open] > summary { border-color: var(--gold-hot); box-shadow: 0 0 22px -6px rgb(243 201 122 / 0.55); }
+      .why > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+      .why-panel {
+        position: relative; margin-top: 1rem; padding: clamp(1.3rem, 3vw, 2rem);
+        background: linear-gradient(180deg, #131b42, #0b1029 70%); border: 1px solid rgb(243 201 122 / 0.32); border-radius: 6px;
+        box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.8), 0 0 60px -20px rgb(224 180 90 / 0.25); color: var(--cream-dim);
+      }
+      .why-panel:focus { outline: none; }
+      .why-panel h4 { margin: 0 0 0.6rem; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: clamp(1.7rem, 3vw, 2.2rem); line-height: 1.1; color: var(--gold-hot); }
+      .why-open { margin: 0; font-size: 1.02rem; color: var(--cream); }
+      .why-art { margin: 1.2rem 0 0.4rem; }
+      .why-art svg { display: block; width: 100%; height: auto; }
+      .why-art .v { fill: none; stroke: #f3c97a; stroke-linecap: round; stroke-opacity: 0.85; }
+      .why-art .t { fill: none; stroke: #f3c97a; stroke-width: 0.7; stroke-opacity: 0.4; stroke-linecap: round; }
+      .why-art .food { fill: #fff4d2; filter: drop-shadow(0 0 3px rgb(243 201 122 / 0.9)); }
+      .why-art .r { fill: none; stroke: #9fb4ff; stroke-width: 1.6; stroke-linejoin: round; stroke-opacity: 0.8; }
+      .why-art .stn { fill: #0b1029; stroke: #e9eeff; stroke-width: 1.3; }
+      .why-art figcaption { display: grid; grid-template-columns: 1fr 1fr; margin-top: 0.3rem; font-family: var(--serif); font-style: italic; font-size: 1rem; color: var(--gold); text-align: center; }
+      .why-cards { list-style: none; margin: 1.1rem 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+      .why-cards li { padding: 0.9rem 1rem; border: 1px solid rgb(243 201 122 / 0.16); border-radius: 4px; background: rgb(5 8 15 / 0.35); }
+      .why-cards h5 { margin: 0 0 0.35rem; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 1.22rem; line-height: 1.2; color: var(--gold-hot); }
+      .why-cards p { margin: 0; font-size: 0.92rem; line-height: 1.5; }
+      .why-cards .cite { margin-top: 0.5rem; font-size: 0.78rem; color: var(--cream-faint); }
+      .why-cards a, .why-note a { color: var(--gold); text-underline-offset: 0.18em; }
+      .why-close { margin: 0; font-family: var(--serif); font-style: italic; font-size: 1.3rem; line-height: 1.3; color: var(--cream); }
+      .why-note { margin: 0.8rem 0 0; font-size: 0.76rem; color: var(--cream-faint); }
+      .why-x {
+        position: absolute; top: 0.7rem; right: 0.7rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; cursor: pointer;
+        border: 1px solid rgb(243 201 122 / 0.34); background: rgb(5 8 15 / 0.6); color: var(--cream); font-size: 1.2rem; line-height: 1;
+      }
+      .why-x:hover, .why-x:focus-visible { border-color: var(--gold-hot); outline: none; box-shadow: 0 0 0 2px rgb(243 201 122 / 0.35); }
+      .why.js .why-panel { position: absolute; top: calc(100% + 0.75rem); right: 0; z-index: 6; margin: 0; width: min(46rem, calc(100vw - 2 * var(--gutter))); max-height: min(80vh, 52rem); overflow: auto; overscroll-behavior: contain; }
+      .why.js[open] .why-panel { animation: why-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+      @keyframes why-in { from { opacity: 0; transform: translateY(8px); } }
+      @media (max-width: 960px) { .why.js .why-panel { right: auto; left: 0; } }
+      @media (max-width: 700px) {
+        .why-cards { grid-template-columns: 1fr; }
+        .why.js[open]::before { content: ""; position: fixed; inset: 0; z-index: 60; background: rgb(3 5 12 / 0.62); }
+        .why.js .why-panel { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 86vh; z-index: 61; border-radius: 14px 14px 0 0; border-bottom: 0; }
+        @keyframes why-in { from { transform: translateY(40px); opacity: 0; } }
+      }
+      @media (prefers-reduced-motion: reduce) { .why.js[open] .why-panel { animation: none; } }
       .journey {
         display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         gap: clamp(2rem, 6vw, 5rem); align-items: start;
@@ -1424,6 +1476,54 @@
                   <figcaption>Kyle</figcaption>
                 </figure>
                 <p>That’s how The Swarm explores a place it has never been. It starts from nothing and feels its way forward: reaching out carefully, mapping as it goes, and growing only from what’s proven. For a Map, the cave is your business.</p>
+                <!-- Why an amoeba?: the science behind Kyle's line. A details element, so without JS it opens in place;
+                     with JS it is a popover (a bottom sheet on phones) that Escape, the close button or a click outside closes. -->
+                <details class="why">
+                  <summary><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="6" cy="11" r="1.6" /><circle cx="11" cy="6.5" r="1.3" /><circle cx="14" cy="12.5" r="1.9" /><circle cx="9.5" cy="15" r="1" /></svg>Why an amoeba?</summary>
+                  <div class="why-panel" tabindex="-1" role="group" aria-labelledby="why-title">
+                    <button type="button" class="why-x" aria-label="Close" hidden>×</button>
+                    <h4 id="why-title">Why an amoeba?</h4>
+                    <p class="why-open">The amoeba in Kyle’s line has a real cousin that scientists have studied for years: a slime mold, a single-celled amoeboid organism with no brain. It explores the way we want to explore your business.</p>
+                    <figure class="why-art">
+                      <svg viewBox="0 0 600 136" role="img" aria-label="Two networks joining the same nine points: on the left, curving veins like a slime mold grows; on the right, straight lines and stations like a rail map." focusable="false"><path class="v" stroke-width="1.3" d="M34 34Q64 29 92 18" /><path class="v" stroke-width="1.3" d="M92 18Q118 37 150 44" /><path class="v" stroke-width="1.3" d="M34 34Q42 62 62 82" /><path class="v" stroke-width="2.4" d="M62 82Q88 103 122 100" /><path class="v" stroke-width="1.3" d="M150 44Q130 69 122 100" /><path class="v" stroke-width="2.4" d="M150 44Q167 68 196 74" /><path class="v" stroke-width="2.4" d="M122 100Q154 72 196 74" /><path class="v" stroke-width="1.3" d="M196 74Q220 49 246 26" /><path class="v" stroke-width="2.4" d="M196 74Q223 102 262 104" /><path class="v" stroke-width="1.3" d="M122 100Q153 113 186 118" /><path class="v" stroke-width="1.3" d="M186 118Q226 124 262 104" /><path class="v" stroke-width="1.3" d="M92 18Q170 -4 246 26" /><path class="t" d="M34 34Q27 31 22 36" /><path class="t" d="M34 34Q28 27 20 30" /><path class="t" d="M92 18Q97 22 104 19" /><path class="t" d="M92 18Q85 25 89 35" /><path class="t" d="M150 44Q154 39 151 33" /><path class="t" d="M150 44Q155 40 153 33" /><path class="t" d="M62 82Q60 76 54 75" /><path class="t" d="M62 82Q70 88 79 82" /><path class="t" d="M122 100Q120 107 125 111" /><path class="t" d="M122 100Q131 105 139 98" /><path class="t" d="M196 74Q188 81 192 91" /><path class="t" d="M196 74Q190 67 181 70" /><path class="t" d="M246 26Q243 36 251 43" /><path class="t" d="M246 26Q248 16 240 9" /><path class="t" d="M262 104Q269 103 272 96" /><path class="t" d="M262 104Q255 106 255 113" /><path class="t" d="M186 118Q186 124 192 126" /><path class="t" d="M186 118Q179 123 181 132" /><circle class="food" cx="34" cy="34" r="4.2" /><circle class="food" cx="92" cy="18" r="4.2" /><circle class="food" cx="150" cy="44" r="4.2" /><circle class="food" cx="62" cy="82" r="4.2" /><circle class="food" cx="122" cy="100" r="4.2" /><circle class="food" cx="196" cy="74" r="4.2" /><circle class="food" cx="246" cy="26" r="4.2" /><circle class="food" cx="262" cy="104" r="4.2" /><circle class="food" cx="186" cy="118" r="4.2" /><path class="r" d="M354 34L396 34L412 18" /><path class="r" d="M412 18L444 18L470 44" /><path class="r" d="M354 34L354 54L382 82" /><path class="r" d="M382 82L424 82L442 100" /><path class="r" d="M470 44L470 72L442 100" /><path class="r" d="M470 44L486 44L516 74" /><path class="r" d="M442 100L490 100L516 74" /><path class="r" d="M516 74L518 74L566 26" /><path class="r" d="M516 74L552 74L582 104" /><path class="r" d="M442 100L488 100L506 118" /><path class="r" d="M506 118L568 118L582 104" /><path class="r" d="M412 18L558 18L566 26" /><circle class="stn" cx="354" cy="34" r="3.6" /><circle class="stn" cx="412" cy="18" r="3.6" /><circle class="stn" cx="470" cy="44" r="3.6" /><circle class="stn" cx="382" cy="82" r="3.6" /><circle class="stn" cx="442" cy="100" r="3.6" /><circle class="stn" cx="516" cy="74" r="3.6" /><circle class="stn" cx="566" cy="26" r="3.6" /><circle class="stn" cx="582" cy="104" r="3.6" /><circle class="stn" cx="506" cy="118" r="3.6" /></svg>
+                      <figcaption><span>Grown</span><span>Built</span></figcaption>
+                    </figure>
+                    <ul class="why-cards">
+                      <li>
+                        <h5>It finds the shortest path through a maze</h5>
+                        <p>In a lab maze, it found the shortest route between two food sources.</p>
+                        <p class="cite">Nakagaki, Yamada &amp; Tóth, 2000, <i>Nature</i>. <a href="https://doi.org/10.1038/35035159" target="_blank" rel="noopener noreferrer">The study</a></p>
+                      </li>
+                      <li>
+                        <h5>It grew a network like Tokyo’s rail system</h5>
+                        <p>It grew networks comparable to the Tokyo rail system in efficiency, fault tolerance and cost, with no central control.</p>
+                        <p class="cite">Tero et al., 2010, <i>Science</i>. <a href="https://doi.org/10.1126/science.1177894" target="_blank" rel="noopener noreferrer">The study</a></p>
+                      </li>
+                      <li>
+                        <h5>It remembers where it’s been, with no brain</h5>
+                        <p>It avoids ground it has already explored, a memory kept outside its body, and that lets it escape a U-shaped trap, a classic navigation test in robotics.</p>
+                        <p class="cite">Reid, Latty, Dussutour &amp; Beekman, 2012, <i>PNAS</i>. <a href="https://doi.org/10.1073/pnas.1215037109" target="_blank" rel="noopener noreferrer">The study</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3491460/" target="_blank" rel="noopener noreferrer">Free to read</a></p>
+                      </li>
+                      <li>
+                        <h5>It learns</h5>
+                        <p>It shows habituation, an unmistakable form of learning, without a single neuron.</p>
+                        <p class="cite">Boisseau, Vogel &amp; Dussutour, 2016, <i>Proceedings of the Royal Society B</i>. <a href="https://doi.org/10.1098/rspb.2016.0446" target="_blank" rel="noopener noreferrer">The study</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4855389/" target="_blank" rel="noopener noreferrer">Free to read</a></p>
+                      </li>
+                      <li>
+                        <h5>It anticipates</h5>
+                        <p>After three cold spells at regular times, it slowed down on its own when the next one would have come.</p>
+                        <p class="cite">Saigusa, Tero, Nakagaki &amp; Kuramoto, 2008, <i>Physical Review Letters</i>. <a href="https://doi.org/10.1103/PhysRevLett.100.018101" target="_blank" rel="noopener noreferrer">The study</a></p>
+                      </li>
+                      <li>
+                        <h5>Flocks follow their neighbors</h5>
+                        <p>In starling flocks of thousands, each bird responds to about six or seven neighbors, not to the whole flock. Our gold motes are a nod to them.</p>
+                        <p class="cite">Ballerini et al., 2008, <i>PNAS</i>. <a href="https://doi.org/10.1073/pnas.0711437105" target="_blank" rel="noopener noreferrer">The study</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2234121/" target="_blank" rel="noopener noreferrer">Free to read</a></p>
+                      </li>
+                    </ul>
+                    <p class="why-close">That’s why The Swarm works this way: explore carefully, map as we go, and grow only from what’s proven.</p>
+                    <p class="why-note">The drawing is ours, made for this page. Studies marked “Free to read” are open to everyone; the others may need a subscription.</p>
+                  </div>
+                </details>
               </div>
             </div>
 
@@ -2583,6 +2683,20 @@
           }, { rootMargin: wide ? "-40% 0px -45% 0px" : "-64% 0px -14% 0px" });
           stages.forEach(function (s) { io.observe(s); });
         }
+      })();
+
+      /* Why an amoeba?: with JS, a popover (a sheet on phones). Escape, the close button or a click outside closes it,
+         and focus goes back to the button that opened it. */
+      (function () {
+        var d = document.querySelector(".why");
+        if (!d || !("open" in d)) return;
+        var s = d.querySelector("summary"), panel = d.querySelector(".why-panel"), x = d.querySelector(".why-x");
+        d.classList.add("js"); x.hidden = false;
+        function shut() { if (d.open) { d.open = false; s.focus(); } }
+        d.addEventListener("toggle", function () { if (d.open) panel.focus({ preventScroll: true }); });
+        d.addEventListener("keydown", function (e) { if (e.key === "Escape" && d.open) { e.preventDefault(); shut(); } });
+        x.addEventListener("click", shut);
+        document.addEventListener("click", function (e) { if (d.open && (e.target === d || !d.contains(e.target))) shut(); });
       })();
 
       /* Quiet reveals as sections arrive. Skipped for reduced motion; without JS nothing is ever hidden. */
