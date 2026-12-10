@@ -7,7 +7,7 @@
    no WebGL, data saver, a slow download, an error) the full-size picture opens instead, in the page's own viewer.
    Nothing is stored and nothing is sent.
 
-   open({ origin: the picture's button, x, y: where it was clicked, img: the picture, fallback: opens the viewer }) */
+   open({ origin: the picture's button, x, y: where it was clicked, img: the picture, fallback: opens the picture itself }) */
 const here = (path) => new URL(path, import.meta.url).href;
 let active = null;
 

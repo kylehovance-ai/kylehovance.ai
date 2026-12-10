@@ -448,24 +448,25 @@
       }
       .frame-ask svg { width: 1.35rem; height: 1.35rem; flex: none; }
       .frame-open:hover .frame-ask, .frame-open:focus-visible .frame-ask { opacity: 1; border-color: var(--gold-hot); box-shadow: 0 0 26px -6px rgb(243 201 122 / 0.55); }
-      .frame-full {
-        position: absolute; top: clamp(0.9rem, 2vw, 1.4rem); right: clamp(0.9rem, 2vw, 1.4rem); z-index: 3;
-        display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0;
-        border: 1px solid rgb(243 201 122 / 0.3); border-radius: 50%; background: rgb(5 8 15 / 0.5); color: var(--cream);
-        cursor: zoom-in; opacity: 0.7; transition: opacity 0.3s ease, border-color 0.3s ease;
+      /* a line of light runs round the frame's inner edge while the portrait is on screen, leaving a fading trail; a
+         second, quicker one joins it on hover. A ring (masked to the line) over a turning conic gradient: only a
+         transform moves, so the compositor does the work. JS adds .is-live while it is on screen; never with reduced motion. */
+      .frame-trace { position: absolute; inset: 9px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; filter: drop-shadow(0 0 3px rgb(243 201 122 / 0.75)); }
+      .frame-trace span {
+        position: absolute; inset: 0; padding: 2px; border-radius: 3px; overflow: hidden;
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+        mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
       }
-      .frame-full svg { width: 1.1rem; height: 1.1rem; }
-      .frame-full:hover, .frame-full:focus-visible { opacity: 1; border-color: var(--gold-hot); }
-      .frame-full:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-      .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; }
-      .viewer[open] { display: grid; place-items: center; }
-      .viewer::backdrop { background: rgb(4 6 14 / 0.94); }
-      .viewer img { display: block; width: auto; height: auto; max-width: min(100vw - 2rem, 1408px); max-height: calc(100dvh - 2rem); border-radius: 4px; box-shadow: 0 0 0 1px var(--line-strong), 0 0 120px -30px rgb(224 180 90 / 0.35); cursor: zoom-out; }
-      .viewer-close { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 0.75rem); right: 0.75rem; z-index: 1; width: 2.75rem; height: 2.75rem; border: 1px solid var(--line-strong); border-radius: 50%; background: rgb(4 6 14 / 0.6); color: var(--cream); font-size: 1.6rem; line-height: 1; cursor: pointer; }
-      .viewer-close:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-      html:has(.viewer[open]) { overflow: hidden; }
-      @media (prefers-reduced-motion: no-preference) { .viewer[open] img { animation: art-in 0.35s ease both; } }
-      .portrait-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .frame-trace i {
+        position: absolute; left: 50%; top: 50%; width: 150cqmax; aspect-ratio: 1; transform: translate(-50%, -50%);
+        background: conic-gradient(transparent 0 58%, rgb(243 201 122 / 0.1) 76%, rgb(243 201 122 / 0.5) 94%, #fff4da 99.3%, transparent 99.5%);
+        animation: trace 16s linear infinite paused;
+      }
+      .frame-trace i + i { opacity: 0; transition: opacity 0.6s ease; animation-duration: 4.5s; background: conic-gradient(transparent 0 84%, rgb(243 201 122 / 0.35) 96%, #fff4da 99.5%, transparent 99.7%); }
+      .frame.is-live .frame-trace { opacity: 1; }
+      .frame.is-live .frame-trace i { animation-play-state: running; }
+      .frame:hover .frame-trace i + i, .frame:focus-within .frame-trace i + i { opacity: 1; }
+      @keyframes trace { to { transform: translate(-50%, -50%) rotate(1turn); } }
       .frame::after {
         content: ""; position: absolute; inset: 10px; pointer-events: none;
         border: 1px solid rgb(243 201 122 / 0.28); border-radius: 2px;
@@ -516,6 +517,7 @@
       }
       @media (max-width: 700px) {
         .frame::after { inset: 7px; }
+        .frame-trace { inset: 6px; }
         .frame { aspect-ratio: 4 / 5; max-height: none; }
         .frame-ask { top: 0.9rem; bottom: auto; left: 0.9rem; padding: 0.4rem 0.8rem 0.4rem 0.5rem; font-size: 0.62rem; }
       }
@@ -1342,7 +1344,7 @@
                 </picture>
               </div>
               <a class="frame-open" href="merlyn-square.jpg" aria-label="Step inside the portrait"><span class="frame-ask" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false"><use href="#sigil" /></svg>Step inside</span></a>
-              <button type="button" class="frame-full" aria-haspopup="dialog" aria-label="View the portrait full size"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg></button>
+              <span class="frame-trace" aria-hidden="true"><span><i></i><i></i></span></span>
             </div>
             <figcaption class="portrait-cap">
               <p><strong class="cap-title">Merlyn and Archimedes: a self-portrait.</strong> We asked the team to draw themselves, with no boundaries. Merlyn wrote the picture as a prompt, and this is what came back from Grok Imagine.</p>
@@ -1352,12 +1354,6 @@
               </blockquote>
             </figcaption>
           </figure>
-          <dialog class="viewer" id="portrait-viewer" aria-label="Merlyn and Archimedes, full size">
-            <button type="button" class="viewer-close" aria-label="Close">&times;</button>
-            <img data-src="merlyn-square.jpg" width="1408" height="1408" decoding="async"
-                alt="A wizard in a tall hat and a robe of indigo cloth traced with gold circuitry and stars, with an owl on his shoulder and a small golden lattice of light above his open hand, before tall shelves of old books under a night sky." />
-          </dialog>
-
           <div class="who-grid who-copy">
             <div>
               <p><strong>Kyle Hovance</strong> is a builder. He has spent his career making software for real businesses, and since early 2026 he has been building something stranger: a team.</p>
@@ -2552,40 +2548,30 @@
       })();
     </script>
     <script>
-      /* The portrait. The corner button opens the picture full size. While the portrait is on screen it drifts a
-         little as it passes (parallax), and a pointer over it leaves ripples, drawn by a tiny WebGL shader made only
-         when a pointer first arrives (on touch screens, one ripple when it scrolls in, as an invitation). A click
-         steps inside: portal/door.js, the journey and three.js are fetched only then. With reduced motion there is no
-         movement at all, and the click opens the full-size picture, as it does without WebGL or if anything fails. */
+      /* The portrait. While it is on screen it drifts a little as it passes (parallax), a line of light runs round
+         its edge, and a pointer over it leaves ripples, drawn by a tiny WebGL shader made only when a pointer first
+         arrives (on touch screens, one ripple when it scrolls in, as an invitation). A click steps inside:
+         portal/door.js, the journey and three.js are fetched only then. With reduced motion there is no movement at
+         all, and the click simply opens the picture (the link), as it does without WebGL or if anything fails. */
       (() => {
-        const v = document.getElementById("portrait-viewer"), frame = document.querySelector(".portrait .frame");
+        const frame = document.querySelector(".portrait .frame");
         if (!frame) return;
         const layer = frame.querySelector(".frame-depth"), pic = layer.querySelector("img");
-        const door = frame.querySelector(".frame-open"), fullBtn = frame.querySelector(".frame-full");
-        const big = v && v.querySelector("img");
-        let opener = fullBtn;
-        const full = (from) => {
-          if (!v || !v.showModal) { location.href = door.href; return; }
-          opener = from || fullBtn;
-          if (!big.src) big.src = big.dataset.src;
-          if (!v.open) v.showModal();
-        };
-        if (v) { v.addEventListener("click", () => v.close()); v.addEventListener("close", () => opener.focus()); }
-        fullBtn.addEventListener("click", () => full(fullBtn));
+        const door = frame.querySelector(".frame-open");
+        const picture = () => setTimeout(() => location.assign(door.href), 60);
         const mq = (q) => { try { return matchMedia(q).matches; } catch (e) { return false; } };
         const still = mq("(prefers-reduced-motion: reduce)"), touch = mq("(pointer: coarse)");
         const gl3d = !!(window.WebGL2RenderingContext || window.WebGLRenderingContext) && !(navigator.connection && navigator.connection.saveData);
         let rip = null;
         door.addEventListener("click", (ev) => {
-          if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+          if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || still || !gl3d) return;
           ev.preventDefault();
-          if (still || !gl3d) return full(door);
           const r = frame.getBoundingClientRect(), kb = !ev.detail;
           const x = kb ? r.left + r.width / 2 : ev.clientX, y = kb ? r.top + r.height / 2 : ev.clientY;
           if (rip) rip.drop(x, y, 1.8);
           import("./portal/door.js")
-            .then((m) => m.open({ origin: door, x, y, img: pic, fallback: () => full(door) }))
-            .catch(() => full(door));
+            .then((m) => m.open({ origin: door, x, y, img: pic, fallback: picture }))
+            .catch(picture);
         });
         if (still || !window.IntersectionObserver) return;
 
@@ -2606,6 +2592,7 @@
           if (on === seen) return;
           seen = on;
           layer.style.willChange = on ? "transform" : "";
+          frame.classList.toggle("is-live", on);
           if (on) { addEventListener("scroll", queue, { passive: true }); addEventListener("resize", queue); queue(); if (touch) setTimeout(() => ripple().then((g) => g && g.drop(0, 0, 0.9, 0.589, 0.225)), 700); }
           else { removeEventListener("scroll", queue); removeEventListener("resize", queue); }
         }, { rootMargin: "60px 0px" }).observe(frame);
