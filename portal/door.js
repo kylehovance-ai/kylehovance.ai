@@ -1,13 +1,14 @@
 /* The door in the portrait: a click on the picture of Merlyn and Archimedes on the home page opens it.
    The journey (portal/journey.js, the same ride as Talk to Kyle) carries you: the spark leaves the picture where you
    touched it, the swarm runs through the night wood and gathers into the crystal. Then the room (portal/room.js)
-   takes the crystal over, and the swarm becomes the picture, in depth.
+   takes the crystal over, and the swarm becomes the picture, in depth: Merlyn and Archimedes as cut-outs
+   (portal/figures/, fetched here, on the click), in a library the room builds around them.
    Loaded only on that click, with three.js. Any key or click during the ride goes straight to the room; Escape, Back
    or the close button leave it, and the page is where it was. If anything is missing or fails (reduced motion,
    no WebGL, data saver, a slow download, an error) the full-size picture opens instead, in the page's own viewer.
    Nothing is stored and nothing is sent.
 
-   open({ origin: the picture's button, x, y: where it was clicked, img: the picture, fallback: opens the picture itself }) */
+   open({ origin: the picture's button, x, y: where it was clicked, fallback: opens the picture itself }) */
 const here = (path) => new URL(path, import.meta.url).href;
 let active = null;
 
@@ -26,13 +27,67 @@ function sheet(id, href) {
   });
 }
 
-/* the picture's pixels, small, for the motes: where they land and what colour they turn */
-export function pixelsOf(img, n) {
+/* Merlyn's own pixels, small, on the picture's square (over black), for the circuitry and the motes: where they
+   land and what colour they turn */
+export function pixelsOf(img, { FIGURES: F, REF, GAP }, n) {
+  const f = F.merlyn, c = document.createElement("canvas");
+  c.width = n; c.height = n;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  const tw = f.tw || f.w, th = f.th || f.h;
+  const part = (sy) => {
+    x.clearRect(0, 0, n, n);
+    x.drawImage(img, 0, sy, tw, th, f.x / REF * n, f.y / REF * n, f.w / REF * n, f.h / REF * n);
+    return x.getImageData(0, 0, n, n);
+  };
+  const a = part(th + GAP).data, px = part(0), d = px.data;
+  for (let i = 0; i < d.length; i += 4) { const k = a[i] / 255; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; d[i + 3] = 255; }
+  return px;
+}
+/* a figure: the AVIF, or the WebP where AVIF does not decode */
+function figure(name) {
+  const load = (ext) => { const im = new Image(); im.decoding = "async"; im.src = here(`./figures/${name}.${ext}`); return im.decode().then(() => im); };
+  return load("avif").catch(() => load("webp"));
+}
+/* Archimedes as points (the room's owl of gold motes): n of them, where he is opaque, on the picture's square, each
+   with his brightness there and whether it is one of his eyes */
+export function owlPointsOf(img, { FIGURES: F, REF, GAP, OWL_EYES }, n) {
+  const f = F.archimedes;
+  if (!f || !img) return null;
+  const tw = f.tw || f.w, th = f.th || f.h, cw = Math.max(8, Math.round(tw / 3)), ch = Math.max(8, Math.round(th / 3));
+  const c = document.createElement("canvas");
+  c.width = cw; c.height = ch;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  const part = (sy) => { x.clearRect(0, 0, cw, ch); x.drawImage(img, 0, sy, tw, th, 0, 0, cw, ch); return x.getImageData(0, 0, cw, ch).data; };
+  const col = part(0), al = part(th + GAP);
+  const X = new Float32Array(n), Y = new Float32Array(n), C = new Float32Array(n * 3);
+  let s = 20260321, k = 0;
+  const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let tries = 0; k < n && tries < n * 60; tries++) {
+    const u = R(), v = R(), i = (Math.floor(v * ch) * cw + Math.floor(u * cw)) * 4;
+    if (al[i] < 200) continue;
+    const x = (f.x + u * f.w) / REF, y = (f.y + v * f.h) / REF, lin = (j) => Math.pow(col[i + j] / 255, 2.2);
+    X[k] = x; Y[k] = y;
+    C[k * 3] = 0.2126 * lin(0) + 0.7152 * lin(1) + 0.0722 * lin(2);
+    C[k * 3 + 1] = OWL_EYES.some(([ex, ey]) => Math.hypot(x - ex, y - ey) < 0.0125) ? 1 : 0;
+    const px = Math.floor(u * cw), py = Math.floor(v * ch), A = (dx, dy) => al[(Math.min(ch - 1, Math.max(0, py + dy)) * cw + Math.min(cw - 1, Math.max(0, px + dx))) * 4];
+    C[k * 3 + 2] = Math.min(A(-2, 0), A(2, 0), A(0, -2), A(0, 2)) < 100 ? 1 : 0;
+    k++;
+  }
+  return { n: k, x: X, y: Y, c: C };
+}
+/* where Merlyn is, on the picture: his cut-out's alpha (and not under Archimedes, on his own), at n x n, for the circuitry */
+export function maskOf(figs, { FIGURES: F, REF, GAP }, n) {
   const c = document.createElement("canvas");
   c.width = n; c.height = n;
   const x = c.getContext("2d", { willReadFrequently: true });
-  x.drawImage(img, 0, 0, n, n);
-  return x.getImageData(0, 0, n, n);
+  const alpha = (img, f) => {
+    x.clearRect(0, 0, n, n);
+    const tw = f.tw || f.w, th = f.th || f.h;
+    x.drawImage(img, 0, th + GAP, tw, th, f.x / REF * n, f.y / REF * n, f.w / REF * n, f.h / REF * n);
+    return x.getImageData(0, 0, n, n).data;
+  };
+  const m = alpha(figs.merlyn, F.merlyn), o = figs.archimedes ? alpha(figs.archimedes, F.archimedes) : null;
+  return (u, v) => { const i = (Math.min(n - 1, Math.floor(v * n)) * n + Math.min(n - 1, Math.floor(u * n))) * 4; return m[i] > 200 && !(o && o[i] > 40); };
 }
 
 const MARKUP = `
@@ -59,7 +114,7 @@ function build(o) {
   const media = (q) => { try { return win.matchMedia(q).matches; } catch (e) { return false; } };
   const coarse = media("(pointer: coarse)");
   const at = qs.has("pat") ? Math.max(0, parseFloat(qs.get("pat")) || 0) : null;
-  let THREE = null, J = null, Room = null, journey = null, room = null, pixels = null, image = null;
+  let THREE = null, J = null, Room = null, journey = null, room = null, pixels = null, figs = null, mask = null, owlPoints = null;
   let closed = false, skipping = false, timer = 0, jTimer = 0;
 
   const hushed = [];
@@ -98,7 +153,7 @@ function build(o) {
     const rect = journey && !skipping ? journey.crystalRect() : null;
     try {
       room = Room.createRoom(THREE, {
-        canvas: rCanvas, width: w, height: h, dpr: dprOf(), image, pixels,
+        canvas: rCanvas, width: w, height: h, dpr: dprOf(), pixels, figures: figs, mask, owlPoints,
         from: rect, jt: journey ? journey.time : 0,
         allowSoftware: qs.has("soft"),
         freezeAt: at != null && at >= J.T_FORM ? at - J.T_FORM : null,
@@ -130,18 +185,18 @@ function build(o) {
     root.classList.add("is-riding");
     skipBtn.focus({ preventScroll: true });
     timer = setTimeout(() => fail("slow download (8s)"), 8000);
-    const src = o.img && (o.img.currentSrc || o.img.src);
-    const pic = new Image();
-    pic.decoding = "async";
-    pic.src = src || here("../merlyn-square.jpg");
-    Promise.all([
-      import(here("../vendor/three.module.min.js")), import(here("./journey.js")), import(here("./room.js")),
-      pic.decode().then(() => pic),
-    ]).then((m) => {
+    const three = import(here("../vendor/three.module.min.js")), jr = import(here("./journey.js"));
+    import(here("./room.js")).then((R) => Promise.all([
+      three, jr, R,
+      figure("merlyn"), R.FIGURES.archimedes ? figure("archimedes") : null,
+    ])).then((m) => {
       clearTimeout(timer);
       if (closed) return;
-      THREE = m[0]; J = m[1]; Room = m[2]; image = m[3];
-      pixels = pixelsOf(image, 384);
+      THREE = m[0]; J = m[1]; Room = m[2];
+      figs = { merlyn: m[3], archimedes: m[4] };
+      pixels = pixelsOf(figs.merlyn, Room, 384);
+      mask = maskOf(figs, Room, 192);
+      owlPoints = owlPointsOf(figs.archimedes, Room, 6000);
       if (skipping) { enter(); return; }
       journey = J.createJourney(THREE, {
         canvas: jCanvas, width: w, height: h, dpr: dprOf(),
@@ -190,6 +245,8 @@ function build(o) {
   function onPointer(ev) {
     if (ev.button > 0 || closeBtn.contains(ev.target)) return;
     if (!room) { doSkip(); return; }
+    const [w, h] = size();
+    room.pointer(ev.clientX / w * 2 - 1, 1 - ev.clientY / h * 2);
     room.pulse();
   }
   function onMove(ev) {

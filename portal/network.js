@@ -2,8 +2,9 @@
    face and his robe, turned into a network of nodes and the lines between them, and every node's distance from
    the crystal over his hand along that network. Plain JS, no DOM: it works on the picture's pixels.
 
-   buildNetwork({ width, height, data }, { nodes, seed }) returns
-   { n, x, y, dist, eye, col, edges, kind, maxDist }   (x right, y down, 0…1; edges as index pairs; kind 1 = a faint link) */
+   buildNetwork({ width, height, data }, { nodes, seed, mask }) returns
+   { n, x, y, dist, eye, col, edges, kind, maxDist }   (x right, y down, 0…1; edges as index pairs; kind 1 = a faint link)
+   mask(x, y), if given, narrows where the circuitry may be (the room passes Merlyn's own cut-out, so it sits on him) */
 
 export const PALM = [0.589, 0.775];       /* the crystal over his hand */
 export const MERLYN_EYES = [[0.522, 0.302], [0.598, 0.302]];
@@ -69,7 +70,10 @@ export function buildNetwork(px, opt = {}) {
   const R = () => { s0 = (s0 + 0x6D2B79F5) >>> 0; let t = s0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   /* the mask, at a coarse grid */
   const MG = 128, mask = new Uint8Array(MG * MG);
-  for (let j = 0; j < MG; j++) for (let i = 0; i < MG; i++) mask[j * MG + i] = onWizard((i + 0.5) / MG, (j + 0.5) / MG) ? 1 : 0;
+  for (let j = 0; j < MG; j++) for (let i = 0; i < MG; i++) {
+    const x = (i + 0.5) / MG, y = (j + 0.5) / MG;
+    mask[j * MG + i] = onWizard(x, y) && (!opt.mask || opt.mask(x, y)) ? 1 : 0;
+  }
   const L = new Float32Array(N);
   for (let i = 0; i < N; i++) L[i] = (0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]) / 255;
   const mean = boxBlur(L, W, H, Math.max(2, Math.round(W / 90)));

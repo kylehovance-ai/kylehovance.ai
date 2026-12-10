@@ -127,6 +127,16 @@ test("Merlyn's circuitry is found on his traces, and the crystal's fire reaches 
   assert.ok(net.dist[nearest(0.4, 0.5)] > mid, "across the robe is further than its middle");
 });
 
+test("the circuitry keeps to the mask it is given (Merlyn's own cut-out, in the room)", async () => {
+  const N = await import("../portal/network.js");
+  const px = tracedPicture(256);
+  const all = N.buildNetwork(px, { nodes: 60, seed: 3 });
+  assert.ok([...all.x].some((x, k) => x < 0.5 && !all.eye[k]), "without a mask, the trace across the robe has nodes");
+  const net = N.buildNetwork(px, { nodes: 60, seed: 3, mask: (x) => x > 0.5 });
+  assert.ok(net.n >= 10, "nodes " + net.n);
+  for (let k = 0; k < net.n; k++) if (!net.eye[k]) assert.ok(net.x[k] > 0.49, `node ${k} at ${net.x[k]} is inside the mask`);
+});
+
 test("the room runs start to rest without a browser (fake renderer), and skips, resizes and disposes", async () => {
   const THREE = await import("../vendor/three.module.min.js");
   const R = await import("../portal/room.js");

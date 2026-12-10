@@ -1,32 +1,40 @@
-/* The room: the portrait of Merlyn and Archimedes, entered. The swarm that carried you through the wood arrives as
-   its crystal; the crystal crosses to Merlyn's open hand, and on the way most of the swarm leaves it to draw his
-   circuitry (portal/network.js: the gold traces and blue-white constellation lines of his robe, his face and his hat,
-   found in the picture, as nodes and the lines between them). The circuitry fires, out from the crystal like a
-   nervous system, lifting off the painting toward you, up through his face and into the stars of his eyes; and in
-   its light the painting appears. A click or tap fires it again. Around it, almost nothing, and deep: the painting
-   stands on still, dark water that holds it, the crystal's glow and the night sky, and a firing runs across the water
-   as a slow ring; fireflies of the night wood drift in the dark and in the water; nebulae breathe at the edges; and
-   far constellations join, for a moment, as a firing passes them.
+/* The room: Merlyn and Archimedes, entered. The swarm that carried you through the wood arrives as its crystal; the
+   crystal crosses to Merlyn's open hand, and on the way most of the swarm leaves it to draw his circuitry
+   (portal/network.js: the gold traces and blue-white constellation lines of his robe, his face and his hat, found in
+   the picture, as nodes and the lines between them). The circuitry fires, out from the crystal like a nervous system,
+   lifting off him toward you, up through his face and into the stars of his eyes; and in its light he appears.
+   A click or tap fires it again.
 
-   The painting stays a painting: flat, never stretched. The depth is in real things: the circuitry and the crystal in
-   front of it, the water under it, the fireflies, the dust and the stars around and behind it. The eye drifts, and
-   follows the pointer.
+   They are cut-outs (portal/figures/, placed by portal/figures.js), each on its own plane: Merlyn, and Archimedes on
+   his shoulder a little in front of him. Everything else is built here: their library under the open cosmos, two
+   walls of dark shelves that recede from the edges and dissolve upward into a night sky of nebulae; still water at
+   their feet that holds them, the shelves, the crystal's glow and the sky, where a firing runs as a slow ring;
+   fireflies of the night wood in the dark and in the water; far constellations that join, for a moment, as a
+   firing passes them. The crystal's light rims the figures' edges, warm toward it and cool from the sky.
+
+   The figures stay flat and are never stretched; the depth is in real things around them. The eye drifts, and
+   follows the pointer, a little.
 
    One light chain, as the journey's (portal/journey.js): a guard against bad pixels, bloom, then rays of the bloom
    from the crystal (a radial blur), vignette, shoulder and grain. Every frame is a function of time (freezeAt shows
    one moment). The water reflects the frame before (a half-size copy of the scene), so it costs one small pass.
-   No network: the picture is the one the page already shows, passed in with its pixels.
 
-   createRoom(THREE, { canvas | renderer, width, height, dpr, image, pixels, from, jt, freezeAt, onFail })
+   createRoom(THREE, { canvas | renderer, width, height, dpr, pixels, figures, mask, from, jt, freezeAt, onFail })
+   (pixels: the picture's, for the circuitry; figures: { merlyn, archimedes } images; mask(x, y): where Merlyn is)
    returns { start, step, skip, resize, pointer, pulse, dispose, time, info }. */
 import { QUAD_VS, GUARD, PRE_FS, DOWN_FS, UP_FS, FINISH_FS, formTargets, rng } from "./journey.js";
 import { buildNetwork, PALM } from "./network.js";
+import { FIGURES, REF, GAP } from "./figures.js";
+export { FIGURES, REF, GAP };
 
-export const T_REST = 4.6;                /* the room is whole and still */
+export const T_REST = 4.6;
+export { OWL_EYES };                /* the room is whole and still */
 export const T_FIRE = 2.3;                /* the circuitry first fires */
-const D = 3.2;                            /* the resting eye's distance from the painting */
-const NZ = 0.02;                          /* the circuitry rests just in front of the painting */
-const OWL_EYES = [[0.3045, 0.3395], [0.3505, 0.3465]];
+const D = 3.2;                            /* the resting eye's distance from Merlyn */
+const NZ = 0.02;                          /* the circuitry rests just in front of him */
+const ZO = 0.1;                           /* Archimedes, on his shoulder, a little nearer */
+const OWL_NECK = [0.33, 0.392];           /* where Archimedes' head turns, on his own plane */
+const OWL_EYES = [[0.3016, 0.3416], [0.3504, 0.3469]];   /* Archimedes' eyes, on the picture (his blink) */
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -65,16 +73,22 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-/* the painting, flat */
-const PIC_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const PIC_FS = `
-uniform sampler2D tPic;
-uniform float uRev, uDev, uBlink, uDimC;
+/* a figure, flat: its colour and its alpha from one packed image (portal/figures.js), lit at its edges */
+const FIG_VS = `attribute vec2 aSq; varying vec2 vSq; void main(){ vSq = aSq; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const FIG_FS = `
+uniform sampler2D tFig;
+uniform vec4 uRect;                         /* where the cut-out sits on the picture: x, y, w, h (0…1, y down) */
+uniform vec4 uB;                            /* its plane's bounds, the same way (x0, y0, x1, y1) */
+uniform vec3 uK;                            /* w/W, h/H, (h + GAP)/H: the colour above, the alpha below */
+uniform float uMe, uOwl, uRev, uDev, uBlink, uFlash, uTilt, uGone, uVeil;   /* this layer holds Merlyn; it holds Archimedes; his head's tilt; gone to light */
 uniform vec2 uPalm, uEye0, uEye1;
-uniform vec3 uGold;
-varying vec2 vUv;
+uniform vec3 uGold, uGoldHi;
+varying vec2 vSq;
 ${NOISE}
 ${FIRE}
+vec2 tOf(vec2 p){ return clamp((p - uRect.xy) / uRect.zw, 0.0, 1.0); }
+vec3 colAt(vec2 p, float b){ vec2 t = tOf(p); return texture2D(tFig, vec2(t.x * uK.x, 1.0 - t.y * uK.y), b).rgb; }
+float alphaAt(vec2 p, float b){ vec2 t = tOf(p); return texture2D(tFig, vec2(t.x * uK.x, 1.0 - uK.z - t.y * uK.y), b).r; }
 float lum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float glints(vec2 p){
   vec2 g = p * 260.0, i = floor(g), f = fract(g) - 0.5;
@@ -82,55 +96,132 @@ float glints(vec2 p){
   vec2 o = vec2(hash(i + 7.1), hash(i + 3.3)) - 0.5;
   return smoothstep(0.32, 0.0, length(f - o * 0.5)) * smoothstep(0.86, 1.0, h);
 }
-vec3 lid(vec3 c, vec2 uv, vec2 e){
-  /* the owl's lids come down from above (uv and e run downward here): the feathers over the eye, softly, with a dark edge */
-  vec2 q = (uv - e) / vec2(0.015, 0.0132);
+vec3 lid(vec3 c, vec2 p, vec2 e){
+  /* the owl's lids come down from above: the plumage just over the eye, slid down across it, with a curved, shadowed
+     edge */
+  vec2 q = (p - e) / vec2(0.0145, 0.013);
   float r = dot(q, q);
-  if (r > 1.0 || uBlink <= 0.0) return c;
-  float line = -1.0 + 2.0 * uBlink, below = line - q.y;
+  if (r > 1.6 || uBlink <= 0.0) return c;
+  float below = -1.0 + 2.2 * uBlink + 0.3 * q.x * q.x - q.y;
   if (below < 0.0) return c;
-  vec2 E = vec2(e.x, 1.0 - e.y);
-  vec3 sl = texture2D(tPic, E + vec2(-0.024, 0.004), 3.5).rgb, sr = texture2D(tPic, E + vec2(0.024, 0.004), 3.5).rgb;
-  vec3 st = texture2D(tPic, E + vec2(0.0, 0.026), 3.5).rgb;
-  vec3 f = mix(mix(sl, sr, smoothstep(-1.0, 1.0, q.x)), st, 0.45 - 0.3 * q.y) * 0.92;
+  vec3 f = mix(colAt(p - vec2(0.0, 0.024 * uBlink + 0.006), 0.8), colAt(e + vec2(q.x * 0.018, -0.03), 2.0), 0.3) * 0.88;
   f *= mix(0.5, 1.0, smoothstep(0.0, 0.4, below));
-  return mix(c, f, smoothstep(0.0, 0.1, below) * (1.0 - smoothstep(0.55, 1.0, r)));
+  return mix(c, f, smoothstep(0.0, 0.1, below) * (1.0 - smoothstep(0.9, 1.5, r)));
 }
 void main(){
-  vec2 uv = vUv, p = vec2(uv.x, 1.0 - uv.y);
-  vec3 c = texture2D(tPic, uv).rgb;
-  c = lid(c, p, uEye0);
-  c = lid(c, p, uEye1);
-  float L = lum(c);
-  /* stars twinkle (not in the owl's feathers) */
-  vec3 avg = texture2D(tPic, uv, 3.0).rgb;
-  float owl = 1.0 - smoothstep(0.8, 1.0, length((p - vec2(0.27, 0.44)) / vec2(0.13, 0.18)));
-  float pk = smoothstep(0.03, 0.2, L - lum(avg) * 1.3) * (1.0 - owl);
-  float h = hash(floor(uv * 640.0));
-  c *= 1.0 + pk * (0.5 + 0.5 * sin(uT * (0.7 + 2.3 * h) + h * 50.0) - 0.3) * 0.9;
-  /* the firing lights the painting's own gold as it passes */
-  float d = distance(p * vec2(1.0, 1.1), uPalm * vec2(1.0, 1.1)) * 1.25;
-  float gold = smoothstep(0.015, 0.08, c.r - c.b) * smoothstep(0.02, 0.2, L) * (1.0 - owl);
-  float f = fire(d);
-  c += c * gold * f * 1.4 + uGold * f * 0.01;
-  /* the painted crystal steps back: the swarm's crystal turns in its place */
-  float cm = 1.0 - smoothstep(0.035, 0.07, length((p - uPalm) * vec2(1.0, 0.85)));
-  c *= mix(1.0, uDimC, cm);
-  /* the painting appears behind the firing, out from his palm, behind a line of glints */
+  vec2 p = vSq;
+  /* Archimedes' head turns a touch about his neck: his head, softly, not his body */
+  if (uTilt != 0.0) {
+    vec2 q = p - vec2(${OWL_NECK[0]}, ${OWL_NECK[1]});
+    float wgt = 1.0 - smoothstep(0.035, 0.085, length((p - vec2(0.327, 0.338)) * vec2(1.0, 1.15)));
+    wgt *= smoothstep(0.012, -0.012, q.y);
+    float an = -uTilt * wgt, ca = cos(an), sa = sin(an);
+    p = vec2(${OWL_NECK[0]}, ${OWL_NECK[1]}) + vec2(ca * q.x - sa * q.y, sa * q.x + ca * q.y);
+  }
+  vec2 tr = (p - uRect.xy) / uRect.zw;
+  float inR = step(0.0, tr.x) * step(tr.x, 1.0) * step(0.0, tr.y) * step(tr.y, 1.0);
   float n = n2(p * 11.0) * 0.7 + n2(p * 29.0) * 0.3;
+  /* where the picture's frame cut his robe, it fades into the dark instead */
+  float keep = mix(1.0, smoothstep(0.0, 0.07, p.x - uRect.x + (n - 0.5) * 0.04), uMe * step(uRect.x, 0.004));
+  float a = alphaAt(p, 0.0) * inR * keep, a1 = alphaAt(p, 2.5) * keep, a2 = alphaAt(p, 3.5) * keep;
+  float bnd = min(min(p.x - uB.x, uB.z - p.x), min(p.y - uB.y, uB.w - p.y));
+  vec3 c = colAt(p, 0.0);
+  if (uOwl > 0.5) { c = lid(c, p, uEye0); c = lid(c, p, uEye1); }
+  float owl = uOwl * (1.0 - smoothstep(0.8, 1.0, length((p - vec2(0.27, 0.46)) / vec2(0.13, 0.2))));
+  float me = uMe * (1.0 - owl), L = lum(c);
+  /* stars twinkle in his robe */
+  float pk = smoothstep(0.03, 0.2, L - lum(colAt(p, 3.0)) * 1.3) * me;
+  float h = hash(floor(p * 640.0));
+  c *= 1.0 + pk * (0.5 + 0.5 * sin(uT * (0.7 + 2.3 * h) + h * 50.0) - 0.3) * 0.9;
+  /* the firing lights his own gold as it passes */
+  float d = distance(p * vec2(1.0, 1.1), uPalm * vec2(1.0, 1.1)) * 1.25;
+  float f = fire(d);
+  float gold = smoothstep(0.015, 0.08, c.r - c.b) * smoothstep(0.02, 0.2, L) * me;
+  c += c * gold * f * 1.4 + uGold * f * 0.01;
+  /* the crystal's light on him, around it, breathing with it */
+  vec2 hq = (p - uPalm) / vec2(0.07, 0.08);
+  float br = 1.0 + 0.45 * uFlash + 0.1 * sin(uT * 1.3);
+  c += c * uGold * (0.25 * exp(-dot(hq, hq) * 0.6) + 0.5 * exp(-dot(hq, hq) * 3.0)) * uMe * br;
+  /* its edges: rim light, warm on the side toward the crystal, cool from the sky above */
+  vec2 e = vec2(0.004, 0.0);
+  vec2 g = vec2(alphaAt(p + e.xy, 2.5) - alphaAt(p - e.xy, 2.5), alphaAt(p + e.yx, 2.5) - alphaAt(p - e.yx, 2.5));
+  vec2 outw = -g / max(length(g), 1e-4);
+  vec2 toC = uPalm - p; float dc = length(toC); toC /= max(dc, 1e-4);
+  float rimK = clamp(a * (1.0 - a1) * 2.4, 0.0, 1.0) * smoothstep(0.0, 0.02, length(g));
+  float warm = pow(max(dot(outw, toC), 0.0), 2.0) / (1.0 + dc * dc * 14.0) * (1.0 + 0.8 * uFlash) * (0.5 + 0.5 * uMe);
+  float sky = max(-outw.y, 0.0);
+  c += (uGold * warm * 1.1 + vec3(0.42, 0.58, 1.0) * sky * 0.16) * rimK;
+  /* and a breath of glow outside them */
+  vec3 halo = (vec3(0.2, 0.3, 0.62) * 0.03 + uGold * 0.25 / (1.0 + dc * dc * 30.0) * (1.0 + uFlash)) * a2 * (1.0 - a) * smoothstep(0.0, 0.025, bnd);
+  /* he appears behind the firing, out from his palm, behind a line of glints */
   float dd = d + (n - 0.5) * 0.14;
   float rv = 1.0 - smoothstep(uRev - 0.18, uRev, dd);
   float rim = exp(-pow((dd - uRev + 0.035) * 42.0, 2.0)) * step(0.0, uRev) * (1.0 - smoothstep(1.3, 1.6, uRev));
-  c += vec3(1.0, 0.86, 0.6) * rim * (0.04 + 2.4 * glints(p));
-  /* its edges dissolve into the room */
-  vec2 e = min(vUv, 1.0 - vUv) + (n - 0.5) * 0.035;
-  float a = smoothstep(0.0, 0.07, e.x) * smoothstep(0.0, 0.07, e.y);
-  gl_FragColor = vec4(c, a * clamp(rv + rim * 0.5, 0.0, 1.0) * uDev);
+  vec3 gl = vec3(1.0, 0.86, 0.6) * rim * (0.04 + 2.4 * glints(p)) * smoothstep(0.05, 0.4, a1);
+  float vis = clamp(rv + rim * 0.5, 0.0, 1.0) * uDev;
+  /* Archimedes goes to light, and comes back from it, in grains */
+  float gn = n2(p * 140.0) * 0.6 + n2(p * 37.0) * 0.4;
+  vis *= 1.0 - smoothstep(gn - 0.12, gn, uGone * 1.15 - 0.05);
+  gl += uGoldHi * 0.6 * exp(-pow((gn - uGone * 1.15 + 0.08) * 18.0, 2.0)) * step(0.001, uGone) * step(uGone, 0.999) * a;
+  c = clamp(c, 0.0, 16.0);
+  gl_FragColor = vec4((c * a + halo) * vis + gl, a * vis);
+  /* the owl of motes' shadow: only a soft darkness in his shape, for his light to sit in */
+  if (uVeil >= 0.0) gl_FragColor = vec4(0.0, 0.0, 0.0, a1 * uVeil * uDev);
 }`;
+
+/* the library: books, shelves and the cases' sides, as instanced boxes along two walls. They dissolve upward (by
+   their height as the resting eye sees them) into the sky; the crystal lights them warm, the sky cool from above,
+   and the gilt on their spines catches a firing as it passes */
+const LIB_VS = `
+attribute vec3 iP, iS;                      /* centre (along the wall, up, out of it); size the same way */
+attribute vec4 iC;                          /* colour, seed */
+attribute vec2 iA;                          /* which wall; kind (0 a book) */
+uniform vec4 uWall[2];                      /* each wall's x, z from and to (it faces the room) */
+varying vec3 vW, vN; varying vec4 vC; varying vec3 vF;
+void main(){
+  vec4 wl = uWall[int(iA.x + 0.5)];
+  vec2 U = normalize(wl.zw - wl.xy), Nw = vec2(-U.y, U.x);
+  float c = U.x, s = -U.y;
+  vec3 l = position * iS;
+  vec2 o = wl.xy + U * iP.x + Nw * iP.z;
+  vec3 w = vec3(c * l.x + s * l.z + o.x, l.y + iP.y, -s * l.x + c * l.z + o.y);
+  vN = vec3(c * normal.x + s * normal.z, normal.y, -s * normal.x + c * normal.z);
+  vW = w; vC = iC;
+  vF = vec3(position.y + 0.5, step(0.5, normal.z) * (1.0 - step(0.5, iA.y)), iS.y);
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}`;
+const LIB_FS = `
+uniform vec3 uLight, uGold, uGoldHi; uniform float uA, uFlash, uLo, uHi;
+varying vec3 vW, vN; varying vec4 vC; varying vec3 vF;
+${NOISE}
+${FIRE}
+void main(){
+  float hp = vW.y * D_ / max(D_ - vW.z, 0.3);
+  float nz = n2(vW.xy * 5.0 + vW.z * 2.0) * 0.65 + n2(vW.xy * 19.0 - vW.z) * 0.35;
+  float cut = hp - mix(uLo, uHi, nz);
+  if (cut > 0.0) discard;
+  vec3 N = normalize(vN), Ld = uLight - vW;
+  float dl = length(Ld); Ld /= dl;
+  float warm = (0.3 + 0.7 * max(dot(N, Ld), 0.0)) / (1.0 + dl * dl * 0.45) * (1.0 + 0.7 * uFlash);
+  float f = fire(dl * 0.35);
+  vec3 c = vC.rgb * (uGold * warm * 1.5 + vec3(0.07, 0.09, 0.18) * (0.35 + 0.65 * max(N.y, 0.0)));
+  /* gilt bands on some spines */
+  float sd = vC.a, y = vF.x * vF.z;
+  float band = smoothstep(0.006, 0.0, abs(y - (0.035 + sd * 0.02))) + smoothstep(0.006, 0.0, abs(y - vF.z + (0.04 + sd * 0.02)))
+    + smoothstep(0.004, 0.0, abs(y - vF.z * (0.45 + sd * 0.15))) * step(0.7, sd);
+  band *= vF.y * step(0.4, fract(sd * 7.7));
+  c += uGoldHi * band * (0.012 + warm * 0.28 + f * 0.35) * (0.75 + 0.25 * sin(uT * 0.6 + sd * 40.0));
+  /* toward the top it thins into the sky, with a cool thread of light where it goes */
+  float al = smoothstep(0.0, 0.3, -cut);
+  c += vec3(0.45, 0.6, 1.0) * 0.06 * smoothstep(-0.05, 0.0, cut);
+  float dist = length(vW - cameraPosition);
+  c = mix(c, vec3(0.004, 0.006, 0.016), smoothstep(2.5, 8.0, dist) * 0.75);
+  gl_FragColor = vec4(c, al * uA);
+}`.replace(/D_/g, D.toFixed(2));
 
 /* the circuitry's lines: each an instanced ribbon a few pixels wide, drawn between its two nodes (the technique of
    three.js's fat lines, written small); the firing runs along it by the distance from the crystal at either end,
-   and lifts it off the painting toward the eye */
+   and lifts it off him toward the eye */
 const LINE_VS = `
 attribute vec2 corner;                    /* along (0…1), across (-1…1) */
 attribute vec3 iA, iB, iCA, iCB;
@@ -257,13 +348,15 @@ void main(){
   gl_FragColor = vec4(vCol * exp(-r2 * 3.2), 1.0);
 }`;
 
-/* the water: a still, dark mirror at the foot of the painting, out to the horizon. It reflects the last frame: a
-   reflected ray that meets the painting's plane takes what is there (Merlyn, his crystal, the firing); one that
-   does not takes the sky in its direction. Small slow waves, and a ring for each firing, spreading from under the
-   crystal. Fresnel: the farther water is the brighter mirror. */
+/* the water: a still, dark mirror at their feet, out to the horizon. It reflects the last frame: a reflected ray
+   that meets one of them (their cut-outs' alpha, on their planes) takes what is there (Merlyn, Archimedes, the
+   crystal, the firing); one that meets a wall of shelves takes the shelves; any other takes the sky in its
+   direction. Small slow waves, and a ring for each firing, spreading from under the crystal. Fresnel: the farther
+   water is the brighter mirror. */
 const WATER_VS = `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const WATER_FS = `
-uniform sampler2D tPrev; uniform mat4 uVP; uniform vec3 uLight, uGold; uniform float uA, uFlash, uFloor;
+uniform sampler2D tPrev, tM, tO; uniform mat4 uVP; uniform vec3 uLight, uGold; uniform float uA, uFlash, uFloor, uTop;
+uniform vec4 uWall[2], uRM, uRO; uniform vec3 uKM, uKO;
 varying vec3 vW;
 ${NOISE}
 ${FIRE}
@@ -286,16 +379,36 @@ vec3 look(vec3 Q){
   float inside = step(0.0, c.w) * smoothstep(0.0, 0.04, uv.x) * smoothstep(1.0, 0.96, uv.x) * smoothstep(1.0, 0.94, uv.y) * smoothstep(0.0, 0.02, uv.y);
   return texture2D(tPrev, clamp(uv, 0.001, 0.999)).rgb * inside;
 }
+/* a figure's alpha where a ray meets its plane (k: its plane's scale, as the resting eye sees it) */
+float figA(sampler2D t, vec4 r, vec3 K, vec2 X, float k){
+  vec2 tt = (vec2((X.x / k + 1.0) * 0.5, (1.0 - X.y / k) * 0.5) - r.xy) / r.zw;
+  if (tt.x < 0.0 || tt.x > 1.0 || tt.y < 0.0 || tt.y > 1.0) return 0.0;
+  return texture2D(t, vec2(tt.x * K.x, 1.0 - K.z - tt.y * K.y)).r;
+}
 void main(){
   vec2 p = vW.xz;
   float e = 0.01, h0 = h(p);
   vec3 N = normalize(vec3(-(h(p + vec2(e, 0.0)) - h0) / e, 1.0, -(h(p + vec2(0.0, e)) - h0) / e));
   vec3 V = normalize(vW - cameraPosition), Rr = reflect(V, N);
-  float t0 = -vW.z / Rr.z, onPic = 0.0;
-  vec3 q = vW + Rr * max(t0, 0.0);
-  if (t0 > 0.0) onPic = smoothstep(1.03, 0.88, abs(q.x)) * smoothstep(1.03, 0.9, q.y);
   vec3 refl = look(vW + Rr * 40.0) * 0.55;
-  if (onPic > 0.0) refl = mix(refl, look(q), onPic);
+  float tb = 1e9;
+  for (int i = 0; i < 2; i++) {
+    vec2 a = uWall[i].xy, u = uWall[i].zw - a;
+    float L = length(u); u /= L;
+    vec2 nw = vec2(-u.y, u.x);
+    float dn = dot(Rr.xz, nw);
+    if (abs(dn) < 1e-4) continue;
+    float t = dot(a - vW.xz, nw) / dn;
+    vec3 H = vW + Rr * t;
+    float s = dot(H.xz - a, u);
+    if (t > 0.0 && s > 0.0 && s < L && H.y < uTop) tb = min(tb, t);
+  }
+  if (tb < 1e8) refl = look(vW + Rr * tb);
+  if (abs(Rr.z) > 1e-4) {
+    float t0 = -vW.z / Rr.z, t1 = (ZO_ - vW.z) / Rr.z;
+    if (t0 > 0.0) { vec3 q = vW + Rr * t0; refl = mix(refl, look(q), figA(tM, uRM, uKM, q.xy, 1.0)); }
+    if (t1 > 0.0) { vec3 q = vW + Rr * t1; refl = mix(refl, look(q), figA(tO, uRO, uKO, q.xy, (D_ - ZO_) / D_)); }
+  }
   float fr = 0.12 + 0.88 * pow(1.0 - max(dot(-V, N), 0.0), 4.0);
   float dist = length(vW - cameraPosition);
   vec3 body = vec3(0.004, 0.006, 0.016);
@@ -307,11 +420,11 @@ void main(){
   col += vec3(0.02, 0.022, 0.05) * smoothstep(3.0, 14.0, dist) * (1.0 - far);
   ${SAFE.replace(/vCol/g, "col")}
   gl_FragColor = vec4(col, uA * (1.0 - far));
-}`;
+}`.replace(/D_/g, D.toFixed(2)).replace(/ZO_/g, ZO.toFixed(2));
 /* a half-size copy of the scene, for the water to reflect next frame */
 const COPY_FS = `uniform sampler2D tSrc; varying vec2 vUv; ${GUARD} void main(){ gl_FragColor = vec4(guard(texture2D(tSrc, vUv).rgb), 1.0); }`;
 
-/* fireflies of the night wood: a few warm lights wandering in the dark beside the painting (and, on a tall screen,
+/* fireflies of the night wood: a few warm lights wandering in the dark beside them (and, on a tall screen,
    over the water under it), slowly brightening and fading; each again in the water, upside down. A firing wakes them. */
 const FLY_VS = `
 attribute vec4 aF;                          /* speed, phase, size, warmth */
@@ -337,12 +450,12 @@ void main(){
   ${SAFE}
 }`;
 
-/* constellations in the far sky beside the painting (above it, on a tall screen): faint stars always; their lines
+/* constellations in the far sky beside them (above them, on a tall screen): faint stars always; their lines
    join only while a firing passes them, then let go */
 const CON_VS = `
 attribute vec3 aC;                          /* region (0 or 1), across, up: where in the sky region */
 attribute float aK;                         /* 0 a star, 1 a line's end */
-uniform vec4 uReg[2];                       /* x from, x to, y from, y to (on screen at the painting) */
+uniform vec4 uReg[2];                       /* x from, x to, y from, y to (on screen, at Merlyn's plane) */
 uniform float uScale, uA, uZ;
 uniform vec3 uLight, uGold;
 varying vec3 vCol;
@@ -428,6 +541,49 @@ void main(){
   vCol = mix(uGold, vec3(0.75, 0.8, 1.0), step(0.75, aD.z)) * 0.3 * lit * tw * sub * sub * uA * smoothstep(0.8, 1.6, depth);
 }`;
 
+/* Archimedes, as gold motes (FIGURES.archimedes.motes): his points, sampled from his picture (where he is, how
+   bright, and his eyes), perched on Merlyn's shoulder, breathing, blinking in light, now and then turning his head.
+   He arrives with the swarm, out of the crystal as it comes in. Now and then (or on a click) he flies: each point
+   moves to its place on an owl made of points (body, head, tail, and wings that beat and glide), which follows his
+   path round the room; then he lands and settles. Drawn again in the water, upside down. */
+const OWLF_VS = `
+attribute vec3 aP, aC;                       /* where it is on him, perched; his brightness there, eye (1), edge (1) */
+attribute vec4 aS;                           /* where on the owl in flight (across, up, forward); part: 0 body, 1 wing, 2 head and tail */
+attribute vec4 aR;
+uniform vec3 uPos, uFwd, uUp, uRight, uGold, uGoldHi, uC0, uHome, uNeck;
+uniform float uMorph, uFlap, uSize, uScale, uA, uMirror, uFloor, uArrive, uBlink, uTilt;
+uniform float uT;
+varying vec3 vCol;
+void main(){
+  /* perched: he breathes, and turns his head a touch about his neck */
+  vec3 Q = uHome + (aP - uHome) * vec3(1.0 + 0.012 * sin(uT * 1.5), 1.0 + 0.007 * sin(uT * 1.5), 1.0);
+  vec2 q = Q.xy - uNeck.xy;
+  float an = uTilt * smoothstep(-0.02, 0.04, q.y), ca = cos(an), sa = sin(an);
+  Q.xy = uNeck.xy + vec2(ca * q.x - sa * q.y, sa * q.x + ca * q.y);
+  /* he comes in with the swarm, out of the crystal */
+  float ea = smoothstep(aR.y * 0.5, aR.y * 0.5 + 0.5, uArrive);
+  Q = mix(uC0 + (aR.xyz - 0.5) * 0.2, Q, ea) + vec3(-0.1, 0.3, 0.15) * sin(3.14159 * ea) * (aR.w - 0.2);
+  vec3 s = aS.xyz;
+  if (aS.w > 0.5 && aS.w < 1.5) {
+    float ax = abs(s.x), k = ax / 0.5, fa = uFlap * (0.55 + 0.7 * k);
+    s = vec3(sign(s.x) * ax * cos(fa), s.y + ax * sin(fa), s.z - 0.04 * k * k * sin(uFlap));
+  }
+  vec3 F = uPos + (uRight * s.x + uUp * s.y + uFwd * s.z) * uSize;
+  float e = smoothstep(aR.x * 0.45, aR.x * 0.45 + 0.55, uMorph);
+  vec3 P = mix(Q, F, e) + vec3(sin(uT * 1.3 + aR.y * 30.0), cos(uT * 1.1 + aR.z * 20.0), sin(uT * 0.9 + aR.w * 25.0)) * (0.003 + 0.025 * sin(3.14159 * e));
+  if (uMirror > 0.5) P.y = 2.0 * uFloor - P.y;
+  vec4 mv = viewMatrix * vec4(P, 1.0);
+  float depth = max(-mv.z, 0.1);
+  gl_Position = projectionMatrix * mv;
+  float px = (0.005 + 0.005 * aR.y) * uScale / depth;
+  gl_PointSize = clamp(px, 1.0, 12.0);
+  float sub = clamp(px, 0.0, 1.0), lum = aC.x, eye = aC.y * (1.0 - e), edge = aC.z * (1.0 - e);
+  vec3 g = mix(mix(uGold, uGoldHi, clamp(lum * 1.6, 0.0, 1.0)), vec3(1.0, 0.45, 0.08) * 1.5, eye);
+  float b = (0.05 + 3.2 * pow(lum, 1.15) + 0.7 * edge) * (1.0 + eye * 3.0 * (1.0 - uBlink)) * (1.0 - eye * uBlink * 0.9) + 0.5 * e;
+  vCol = g * b * uA * sub * sub * (0.55 + 0.5 * aR.w) * (uMirror > 0.5 ? 0.3 : 1.0);
+  ${SAFE}
+}`;
+
 /* rays of the bloom, from the crystal outward (a radial blur toward it), added into the bloom */
 const RAYS_FS = `
 uniform sampler2D tSrc; uniform vec2 uC; uniform float uAmt;
@@ -473,24 +629,27 @@ export function createRoom(THREE, o) {
   const col = (h) => new THREE.Color(h);
   const R = rng(20260321);
   const put = (obj, order) => { obj.frustumCulled = false; obj.renderOrder = order; scene.add(obj); return obj; };
-  const glow = (vs, fs, uniforms) => new THREE.ShaderMaterial({
-    vertexShader: vs, fragmentShader: fs, uniforms, blending: THREE.AdditiveBlending, transparent: true, depthTest: false, depthWrite: false,
+  /* light, added; behind the shelves (depth) or over everything */
+  const glow = (vs, fs, uniforms, depth) => new THREE.ShaderMaterial({
+    vertexShader: vs, fragmentShader: fs, uniforms, blending: THREE.AdditiveBlending, transparent: true, depthTest: !!depth, depthWrite: false,
   });
   const uT = { value: 0 }, uScale = { value: 800 }, uGold = { value: col(0xe8be68) }, uGoldHi = { value: col(0xf7dfae) };
   const uBlue = { value: col(0x7fa8ff) }, uLight = { value: new V3() }, uFlash = { value: 0 }, uRoom = { value: 0 }, uLib = { value: 0 };
   const uP = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-99, 0, 1, 300)) };
 
-  /* the picture: the page's own, or (in tests) its pixels */
-  let tex;
-  if (o.image) {
-    tex = new THREE.Texture(o.image);
-    tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
-  } else {
-    tex = new THREE.DataTexture(o.pixels.data, o.pixels.width, o.pixels.height);
-    tex.flipY = true;
-  }
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
+  /* the figures: each one packed image, its colour above its alpha (none, in tests: then nothing shows) */
+  const figTex = (img) => {
+    const t = img ? new THREE.Texture(img) : new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    if (img) { t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; }
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  const figs = o.figures || {};
+  const texM = figTex(figs.merlyn), texO = figTex(figs.archimedes);
+  const OWLF = FIGURES.archimedes && !FIGURES.archimedes.motes ? FIGURES.archimedes : { x: -9 * REF, y: -9 * REF, w: 1, h: 1, W: 1, H: 3 };   /* none: nowhere */
+  const rectOf = (F) => new THREE.Vector4(F.x / REF, F.y / REF, F.w / REF, F.h / REF);
+  const kOf = (F) => { const tw = F.tw || F.w, th = F.th || F.h; return new THREE.Vector3(tw / F.W, th / F.H, (th + GAP) / F.H); };
 
   /* the night */
   put(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -507,28 +666,85 @@ export function createRoom(THREE, o) {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("aS", new THREE.BufferAttribute(s, 4));
-    put(new THREE.Points(g, glow(STAR_VS, MOTE_FS, { uT, uScale, uA: uRoom })), -6);
-    /* nebulae, in the painting's own colours */
+    put(new THREE.Points(g, glow(STAR_VS, MOTE_FS, { uT, uScale, uA: uRoom }, true)), -6);
+    /* nebulae, in the picture's own colours */
     const NB = [[-4.5, 4.2, -12, 7, 0.5, 0.22, 0.2], [5, 5.5, -14, 8, 0.45, 0.2, 0.28], [-7.5, 1.0, -11, 6, 0.12, 0.2, 0.5],
       [7.5, 0.6, -12, 6.5, 0.15, 0.22, 0.5], [0.8, 7.5, -15, 9, 0.35, 0.18, 0.35], [-2.5, 6.5, -10, 5, 0.18, 0.26, 0.55],
-      [-11, 3.0, -13, 8, 0.4, 0.16, 0.45], [11.5, 2.2, -13, 8.5, 0.16, 0.18, 0.5], [-9, -0.2, -16, 7, 0.1, 0.16, 0.4], [9.5, 0.0, -17, 7, 0.35, 0.16, 0.3]];
+      [-11, 3.0, -13, 8, 0.4, 0.16, 0.45], [11.5, 2.2, -13, 8.5, 0.16, 0.18, 0.5], [-9, -0.2, -16, 7, 0.1, 0.16, 0.4], [9.5, 0.0, -17, 7, 0.35, 0.16, 0.3],
+      /* the painting's own two, over his hat: a rose and amber cloud to the left, amber and blue to the right; and one high between */
+      [-3.8, 3.9, -13, 7, 0.6, 0.26, 0.34], [-4.6, 3.2, -13.5, 4, 0.75, 0.45, 0.2], [4.3, 4.0, -13, 6.5, 0.6, 0.34, 0.2], [5.2, 3.0, -13.5, 6, 0.15, 0.25, 0.6],
+      [0.0, 4.9, -13, 8, 0.25, 0.18, 0.5], [-8.1, 3.0, -13, 8, 0.32, 0.14, 0.45], [8.6, 2.9, -13, 8, 0.4, 0.2, 0.42]];
     const np = new Float32Array(NB.length * 3), ns = new Float32Array(NB.length * 4), nb = new Float32Array(NB.length);
-    NB.forEach((q, i) => { const k = i > 5 ? 0.09 : 0.06; np.set(q.slice(0, 3), i * 3); ns.set([q[3], R() * 10, q[4] * k, q[5] * k], i * 4); nb[i] = q[6] * k; });
+    NB.forEach((q, i) => { const k = i > 9 ? 0.32 : i > 5 ? 0.09 : 0.07; np.set(q.slice(0, 3), i * 3); ns.set([q[3], R() * 10, q[4] * k, q[5] * k], i * 4); nb[i] = q[6] * k; });
     const ng = new THREE.BufferGeometry();
     ng.setAttribute("position", new THREE.BufferAttribute(np, 3)); ng.setAttribute("aS", new THREE.BufferAttribute(ns, 4)); ng.setAttribute("aB", new THREE.BufferAttribute(nb, 1));
-    put(new THREE.Points(ng, glow(NEB_VS, NEB_FS, { uT, uScale, uA: uRoom })), -7);
+    put(new THREE.Points(ng, glow(NEB_VS, NEB_FS, { uT, uScale, uA: uRoom }, true)), -7);
   }
 
-  /* the water, from the painting's foot to the horizon */
-  const FLOOR = -1.0;
+  /* the library: two walls of shelves, from beyond the screen's edges in toward them, behind them; each a run of
+     bays (a back, the sides, a shelf every SHELF) filled with books. On a small or slow screen, fewer, thicker books */
+  const FLOOR = -1.0, TOP = 3.4, SHELF = 0.42, DEEP = 0.34;
+  /* x, z from and to (the shelves face the room): beside them on a wide screen; on a tall one, nearer in, behind them */
+  const WALLS = [[-3.4, 0.9, -1.25, -3.2], [1.25, -3.2, 3.4, 0.9]], WALL_L = Math.hypot(2.15, 4.1);
+  const uWall = { value: [new THREE.Vector4(), new THREE.Vector4()] };
+  const libU = { uT, uP, uLight, uGold, uGoldHi, uFlash, uWall, uA: uRoom, uLo: { value: 0.22 }, uHi: { value: 0.95 } };
+  let books = 0;
+  {
+    const P = [], S = [], C = [], A = [];
+    const PAL = [[0.3, 0.11, 0.05], [0.2, 0.05, 0.035], [0.12, 0.08, 0.045], [0.34, 0.21, 0.08], [0.06, 0.075, 0.13], [0.13, 0.11, 0.04], [0.22, 0.15, 0.1]];
+    const thick = tier.name === "high" || tier.name === "mid" ? 1 : 1.6;
+    for (let wi = 0; wi < 2; wi++) {
+      const L = WALL_L;
+      const add = (u, y, w, su, sy, sw, c, kind) => { P.push(u, y, w); S.push(su, sy, sw); C.push(...c); A.push(wi, kind); };
+      const wood = (k) => [0.07 * k, 0.04 * k, 0.022 * k, 0];
+      const bays = Math.round(L / 0.95), bw = L / bays, H = TOP - FLOOR, rows = Math.floor(H / SHELF);
+      for (let b = 0; b < bays; b++) {
+        const u0 = b * bw;
+        add(u0 + bw / 2, FLOOR + H / 2, -DEEP, bw, H, 0.03, wood(0.6), 1);
+        add(u0, FLOOR + H / 2, -DEEP / 2, 0.06, H, DEEP + 0.02, wood(1.2), 1);
+        for (let r = 0; r < rows; r++) {
+          const y0 = FLOOR + r * SHELF;
+          add(u0 + bw / 2, y0 + 0.015, -DEEP / 2, bw - 0.05, 0.03, DEEP, wood(1), 1);
+          let u = u0 + 0.05;
+          while (u < u0 + bw - 0.06) {
+            if (R() < 0.035) { u += 0.04 + R() * 0.12; continue; }
+            const t = (0.022 + R() * 0.03) * thick, hgt = SHELF * (0.62 + R() * 0.28), dp = 0.2 + R() * 0.07;
+            if (u + t > u0 + bw - 0.04) break;
+            const pc = PAL[Math.floor(R() * PAL.length)], k = 0.45 + R() * 0.75;
+            add(u + t / 2, y0 + 0.03 + hgt / 2, -DEEP + 0.02 + dp / 2 + R() * 0.02, t * 0.96, hgt, dp, [pc[0] * k, pc[1] * k, pc[2] * k, R()], 0);
+            books++;
+            u += t;
+          }
+        }
+      }
+      add(L, FLOOR + H / 2, -DEEP / 2, 0.06, H, DEEP + 0.02, wood(1.2), 1);
+    }
+    const box = new THREE.BoxGeometry(1, 1, 1), g = new THREE.InstancedBufferGeometry();
+    g.index = box.index;
+    g.setAttribute("position", box.attributes.position); g.setAttribute("normal", box.attributes.normal);
+    g.setAttribute("iP", new THREE.InstancedBufferAttribute(new Float32Array(P), 3));
+    g.setAttribute("iS", new THREE.InstancedBufferAttribute(new Float32Array(S), 3));
+    g.setAttribute("iC", new THREE.InstancedBufferAttribute(new Float32Array(C), 4));
+    g.setAttribute("iA", new THREE.InstancedBufferAttribute(new Float32Array(A), 2));
+    g.instanceCount = A.length / 2;
+    put(new THREE.Mesh(g, new THREE.ShaderMaterial({
+      vertexShader: LIB_VS, fragmentShader: LIB_FS, depthTest: true, depthWrite: true, transparent: true,
+      uniforms: libU,
+    })), -5);
+  }
+
+  /* the water, from their feet to the horizon */
   const rtPrev = new THREE.WebGLRenderTarget(1, 1, { type: halfRT ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
   const uVP = { value: new THREE.Matrix4() };
   {
     const g = new THREE.PlaneGeometry(90, 34);
     g.rotateX(-Math.PI / 2); g.translate(0, FLOOR, 2.4 - 17);
     put(new THREE.Mesh(g, new THREE.ShaderMaterial({
-      vertexShader: WATER_VS, fragmentShader: WATER_FS, transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { tPrev: { value: rtPrev.texture }, uVP, uT, uP, uLight, uGold, uFlash, uA: uLib, uFloor: { value: FLOOR } },
+      vertexShader: WATER_VS, fragmentShader: WATER_FS, transparent: true, depthTest: true, depthWrite: false,
+      uniforms: { tPrev: { value: rtPrev.texture }, uVP, uT, uP, uLight, uGold, uFlash, uA: uLib, uFloor: { value: FLOOR }, uTop: { value: TOP },
+        uWall,
+        tM: { value: texM }, tO: { value: texO }, uRM: { value: rectOf(FIGURES.merlyn) }, uRO: { value: rectOf(OWLF) },
+        uKM: { value: kOf(FIGURES.merlyn) }, uKO: { value: kOf(OWLF) } },
     })), -3);
   }
   /* fireflies, and their reflections */
@@ -539,7 +755,7 @@ export function createRoom(THREE, o) {
     for (let i = 0; i < n; i++) { for (let k = 0; k < 4; k++) f[i * 4 + k] = R(); flyHome.push([R(), R(), R(), i % 2 ? 1 : -1]); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("aF", new THREE.BufferAttribute(f, 4));
-    for (const m of [1, 0]) put(new THREE.Points(g, glow(FLY_VS, GLOW_FS, { uT, uP, uScale, uGold, uGoldHi, uLight, uA: uLib, uMirror: { value: m }, uFloor: { value: FLOOR } })), m ? -2 : 8);
+    for (const m of [1, 0]) put(new THREE.Points(g, glow(FLY_VS, GLOW_FS, { uT, uP, uScale, uGold, uGoldHi, uLight, uA: uLib, uMirror: { value: m }, uFloor: { value: FLOOR } }, true)), m ? -2 : 8);
     flyGeo = g;
   }
   /* constellations: little random walks in two regions of the sky */
@@ -571,19 +787,83 @@ export function createRoom(THREE, o) {
     lg.setAttribute("aC", new THREE.BufferAttribute(new Float32Array(seg), 3));
     lg.setAttribute("aK", new THREE.BufferAttribute(new Float32Array(seg.length / 3).fill(1), 1));
     const u = { uT, uP, uScale, uLight, uGold, uReg, uA: uRoom, uZ: { value: -9 } };
-    put(new THREE.Points(pg, glow(CON_VS, MOTE_FS, u)), -6);
-    put(new THREE.LineSegments(lg, glow(CON_VS, LINE1_FS, u)), -6);
+    put(new THREE.Points(pg, glow(CON_VS, MOTE_FS, u, true)), -6);
+    put(new THREE.LineSegments(lg, glow(CON_VS, LINE1_FS, u, true)), -6);
   }
 
-  /* the painting */
-  const picU = {
-    tPic: { value: tex }, uT, uP, uGold, uRev: { value: -1 }, uDev: { value: 0 }, uBlink: { value: 0 }, uDimC: { value: 1 },
+  /* Merlyn, and Archimedes on his shoulder, a little nearer: each a flat plane a little larger than its cut-out (for
+     the glow at its edges; none below Merlyn, whose robe goes down into the water), sized so that from the resting
+     eye each sits exactly where it does in the picture */
+  const figU = (F, owl) => ({
+    tFig: { value: owl ? texO : texM }, uRect: { value: rectOf(F) }, uB: { value: new THREE.Vector4() }, uK: { value: kOf(F) }, uT, uP, uGold, uGoldHi, uFlash,
+    uMe: { value: owl ? 0 : 1 }, uOwl: { value: owl || !FIGURES.archimedes ? 1 : 0 }, uTilt: { value: 0 }, uGone: { value: 0 }, uVeil: { value: -1 }, uRev: { value: -1 }, uDev: { value: 0 }, uBlink: { value: 0 },
     uPalm: { value: new THREE.Vector2(PALM[0], PALM[1]) },
     uEye0: { value: new THREE.Vector2(OWL_EYES[0][0], OWL_EYES[0][1]) }, uEye1: { value: new THREE.Vector2(OWL_EYES[1][0], OWL_EYES[1][1]) },
+  });
+  const figMesh = (F, z, m, uniforms, order) => {
+    const k = (D - z) / D, x0 = F.x / REF - m, x1 = (F.x + F.w) / REF + m, y0 = F.y / REF - m, y1 = Math.min(1, (F.y + F.h) / REF + m);
+    const sq = [x0, y0, x1, y0, x0, y1, x1, y1], pos = [];
+    uniforms.uB.value.set(x0, y0, x1, y1 < 1 ? y1 : 9);
+    for (let i = 0; i < 4; i++) { const w = toWorld(sq[i * 2], sq[i * 2 + 1], z); pos.push(w[0] * k, w[1] * k, z); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute("aSq", new THREE.BufferAttribute(new Float32Array(sq), 2));
+    g.setIndex([0, 2, 1, 1, 2, 3]);
+    return put(new THREE.Mesh(g, new THREE.ShaderMaterial({
+      vertexShader: FIG_VS, fragmentShader: FIG_FS, uniforms, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    })), order);
   };
-  put(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    vertexShader: PIC_VS, fragmentShader: PIC_FS, uniforms: picU, transparent: true, depthTest: false, depthWrite: false,
-  })), 0);
+  /* Archimedes: on his own plane (a cut-out); or gold motes (below); or, with no file of his own, in Merlyn's layer */
+  const hasOwl = !!FIGURES.archimedes && !FIGURES.archimedes.motes;
+  const merU = figU(FIGURES.merlyn, false), owlU = hasOwl ? figU(FIGURES.archimedes, true) : merU;
+  figMesh(FIGURES.merlyn, 0, 0.03, merU, 0);
+  if (hasOwl) figMesh(FIGURES.archimedes, ZO, 0.03, owlU, 1);
+  /* with Archimedes as motes, a soft shadow in his shape on Merlyn's shoulder, for them to sit in */
+  const veilU = FIGURES.archimedes && FIGURES.archimedes.motes ? figU(FIGURES.archimedes, true) : null;
+  if (veilU) { veilU.uVeil.value = 0.55; figMesh(FIGURES.archimedes, 0, 0.02, veilU, 1); }
+
+  /* Archimedes in flight: his points (o.owlPoints: where on the picture, and his colour there), and an owl of light
+     for them to make: a body and head, a fanned tail, and two wings, their points along the leading edge and the
+     lines of the long feathers */
+  const OW = FIGURES.archimedes, OWK = OW && OW.motes ? 1 : (D - ZO) / D, OWZ = OW && OW.motes ? 0.04 : ZO;
+  const owlHome = OW ? new V3(...toWorld((OW.x + OW.w / 2) / REF, (OW.y + OW.h * 0.45) / REF, 0)).multiplyScalar(OWK).setZ(OWZ) : null;
+  const owlNeck = OW ? new V3(...toWorld(OWL_NECK[0], OWL_NECK[1], 0)).multiplyScalar(OWK).setZ(OWZ) : null;
+  let owlFly = null;
+  const op = OW && o.owlPoints && o.owlPoints.n ? o.owlPoints : null;
+  if (op) {
+    const n = Math.min(op.n, tier.name === "high" ? 6000 : tier.name === "mid" ? 4000 : 2400);
+    const aP = new Float32Array(n * 3), aC = new Float32Array(n * 3), aS = new Float32Array(n * 4), aRo = new Float32Array(n * 4);
+    const ell = (rx, ry, rz, cx, cy, cz) => { let x, y, z; do { x = R() * 2 - 1; y = R() * 2 - 1; z = R() * 2 - 1; } while (x * x + y * y + z * z > 1); const l = Math.hypot(x, y, z) || 1, sh = 0.75 + 0.25 * R(); return [cx + x / l * rx * sh, cy + y / l * ry * sh, cz + z / l * rz * sh]; };
+    for (let i = 0; i < n; i++) {
+      const w = toWorld(op.x[i], op.y[i], 0);
+      aP.set([w[0] * OWK, w[1] * OWK, OWZ + (R() - 0.5) * 0.02], i * 3);
+      aC.set([op.c[i * 3], op.c[i * 3 + 1], op.c[i * 3 + 2]], i * 3);
+      const u = R();
+      let sh;
+      if (u < 0.3) sh = [...ell(0.07, 0.065, 0.15, 0, 0, 0), 0];
+      else if (u < 0.42) { sh = [...ell(0.065, 0.06, 0.06, 0, 0.03, 0.16), 2]; }
+      else if (u < 0.5) { const a = (R() - 0.5) * 1.0, l = 0.1 + R() * 0.12; sh = [Math.sin(a) * l, -0.01, -0.14 - Math.cos(a) * l, 2]; }
+      else {
+        const side = R() < 0.5 ? -1 : 1, sp = Math.pow(R(), 0.8), chord = 0.17 * (1 - 0.55 * sp) + 0.03;
+        const along = R() < 0.35 ? R() * 0.15 : Math.floor(R() * 7) / 7 + R() * 0.03;   /* the leading edge; the long feathers */
+        sh = [side * (0.06 + sp * 0.46), 0.02 * Math.sin(sp * 3.1), 0.07 - along * chord - sp * sp * 0.08, 1];
+      }
+      aS.set(sh, i * 4);
+      for (let k = 0; k < 4; k++) aRo[i * 4 + k] = R();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute("aP", new THREE.BufferAttribute(aP, 3)); g.setAttribute("aC", new THREE.BufferAttribute(aC, 3));
+    g.setAttribute("aS", new THREE.BufferAttribute(aS, 4)); g.setAttribute("aR", new THREE.BufferAttribute(aRo, 4));
+    const u = { uT, uScale, uGold, uGoldHi, uPos: { value: owlHome.clone() }, uFwd: { value: new V3(0, 0, 1) }, uUp: { value: new V3(0, 1, 0) },
+      uRight: { value: new V3(1, 0, 0) }, uMorph: { value: 0 }, uFlap: { value: 0 }, uSize: { value: 0.85 }, uA: { value: 0 }, uFloor: { value: -1 },
+      uC0: { value: new V3() }, uHome: { value: owlHome }, uNeck: { value: owlNeck }, uArrive: { value: 0 }, uBlink: { value: 0 }, uTilt: { value: 0 } };
+    const meshes = [1, 0].map((m) => put(new THREE.Points(g, glow(OWLF_VS, GLOW_FS, Object.assign({}, u, { uMirror: { value: m } }), true)), m ? -2 : 7));
+    meshes.forEach((m) => { m.visible = !hasOwl; });
+    owlFly = { u, meshes, n };
+  }
 
   /* the dust */
   {
@@ -598,7 +878,7 @@ export function createRoom(THREE, o) {
   }
 
   /* Merlyn's circuitry */
-  const net = buildNetwork(o.pixels, { nodes: tier.nodes, seed: 11 });
+  const net = buildNetwork(o.pixels, { nodes: tier.nodes, seed: 11, mask: o.mask });
   const M = net.kind.length;
   const netU = {
     uT, uP, uScale, uGold, uGoldHi, uBlue, uRes: { value: new THREE.Vector2(1, 1) }, uWidth: { value: 1.6 }, uLift: { value: 0.16 },
@@ -677,7 +957,7 @@ export function createRoom(THREE, o) {
   const raysMat = pass(RAYS_FS, { tSrc: { value: null }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uAmt: { value: 0.2 } }, { blending: THREE.AdditiveBlending, transparent: true });
   const finMat = pass(FINISH_FS, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.7 }, uTime: uT, uRes: { value: new THREE.Vector2(1, 1) } });
   const rtOpts = { type: halfRT ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
-  const rtScene = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const rtScene = new THREE.WebGLRenderTarget(1, 1, Object.assign({}, rtOpts, { depthBuffer: true }));
   const copyMat = pass(COPY_FS, { tSrc: { value: null } });
   const mips = [];
   for (let i = 0; i < Math.max(tier.levels, 1); i++) mips.push(new THREE.WebGLRenderTarget(1, 1, rtOpts));
@@ -718,7 +998,7 @@ export function createRoom(THREE, o) {
     finMat.uniforms.uBloom.value = b;
   }
 
-  /* ---------- framing: the whole painting on a wide screen, the water and the night beside it; on a tall one, most of it, the water under it ---------- */
+  /* ---------- framing: the whole picture's square on a wide screen, the water and the library beside it; on a tall one, most of it, the water under it ---------- */
   let halfH = 1, shiftX = 0, shiftY = 0, tanH = 0.3;
   function sizes() {
     const w = Math.max(1, Math.round(W * dpr)), h = Math.max(1, Math.round(H * dpr));
@@ -734,7 +1014,7 @@ export function createRoom(THREE, o) {
   }
   function layout() {
     const A = W / H;
-    /* on a wide screen, a band of the water below the painting, to hold its reflection */
+    /* on a wide screen, a band of the water below them, to hold their reflection */
     halfH = A >= 1.0 ? 1.17 : Math.max(1.0, 0.72 / A);
     shiftY = A >= 1.0 ? -0.13 : 0;
     shiftX = A < 0.9 ? -0.05 : 0;
@@ -746,7 +1026,7 @@ export function createRoom(THREE, o) {
     sizes();
     ambience(A);
   }
-  /* where the fireflies wander and the constellations hang: in the dark beside the painting, or over and under it on a tall screen */
+  /* where the fireflies wander and the constellations hang: in the dark beside them, or over and under them on a tall screen */
   function ambience(A) {
     const hw = halfH * A, wide = A >= 1.0, pos = flyGeo.attributes.position.array;
     flyHome.forEach(([a, b, c, sd], i) => {
@@ -756,12 +1036,15 @@ export function createRoom(THREE, o) {
       pos.set([x, Math.max(y, FLOOR + 0.06), z], i * 3);
     });
     flyGeo.attributes.position.needsUpdate = true;
+    const dx = wide ? 0 : 0.8;
+    WALLS.forEach((w, i) => uWall.value[i].set(w[0] + (i ? -dx : dx), w[1], w[2] + (i ? -dx : dx), w[3]));
+    libU.uLo.value = wide ? 0.22 : 0.95; libU.uHi.value = wide ? 0.95 : 1.6;
     if (wide) { const x1 = Math.max(1.3, hw * 0.95); uReg.value[0].set(-x1, -1.06, 0.12, 0.98); uReg.value[1].set(1.06, x1, 0.1, 0.98); }
     else { uReg.value[0].set(-hw * 0.95, -0.1, 1.04, halfH * 0.97); uReg.value[1].set(0.1, hw * 0.95, 1.04, halfH * 0.97); }
   }
   layout();
 
-  /* the crystal: from where the journey left it, across to his hand, a little in front of the painting */
+  /* the crystal: from where the journey left it, across to his hand, a little in front of him */
   const C1 = new V3(...toWorld(PALM[0], PALM[1] - 0.003, 0.12));
   const S1 = 0.255 * (D - C1.z) / D / 2.4;
   const C0 = C1.clone(), S0 = { v: S1 * 3 };
@@ -780,6 +1063,36 @@ export function createRoom(THREE, o) {
   const tiltH = new THREE.Matrix4().makeRotationX(Math.atan2(0.225, 0.974));
   const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0 }, ptr = { x: 9, y: 9 }, ray = new V3(), cp = new V3(), cc = new V3();
   let tau = 0, clock = 0, dead = false, slot = 0, firstFire = false, lastBlink = 0, nextBlink = 2.5, lastWave = 0, pulseAt = -9;
+  let tiltAt = -99, tiltTo = 0, nextTilt = 0, tiltV = 0, blinkV = 0;
+  /* Archimedes' flights: when, how long, by which path */
+  let flyAt = -99, flyDur = 9, flyPath = null, nextFlight = Infinity, beat = 0;
+  const fp = new V3(), fq = new V3(), fdir = new V3(), UPV = new V3(0, 1, 0);
+  /* his path: out from his perch and round the room, near the eye and far out over the water, never across Merlyn's
+     face or the crystal, and home; on a tall screen, a shorter loop through the sky over the hat */
+  function startFlight() {
+    const wide = W / H >= 1.0;
+    const P = wide ? [[-1.0, 0.8, 0.7], [-0.85, 0.15, 1.55], [0.05, -0.92, 1.25], [1.45, -0.58, -1.4], [1.2, 0.7, -1.1], [0.2, 1.45, -0.3], [-0.85, 0.95, 0.35]]
+      : [[-0.62, 0.75, 0.5], [-0.5, 1.3, 0.3], [0.2, 1.3, -0.3], [0.5, 1.15, -0.9], [-0.2, 1.4, -0.6], [-0.7, 0.85, 0.2]];
+    flyPath = [owlHome, ...P.map((v) => new V3(...v)), owlHome];
+    flyDur = wide ? 10 : 7;
+    owlFly.u.uSize.value = wide ? 0.85 : 0.5;
+    flyAt = clock; beat = 0;
+  }
+  function pathAt(u, out) {
+    const m = flyPath.length - 1, f = clamp(u, 0, 1) * m, i = Math.min(m - 1, Math.floor(f)), t = f - i;
+    const p0 = flyPath[Math.max(0, i - 1)], p1 = flyPath[i], p2 = flyPath[i + 1], p3 = flyPath[Math.min(m, i + 2)];
+    const t2 = t * t, t3 = t2 * t;
+    for (const k of ["x", "y", "z"]) out[k] = 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3);
+    return out;
+  }
+  const flying = () => owlFly && flyPath != null && clock - flyAt < flyDur + 1.8;
+  /* is the pointer on Archimedes, perched? (his own hit area: a click there sends him flying, anywhere else fires) */
+  function onOwl() {
+    if (!OW) return false;
+    const a = new V3(...toWorld(OW.x / REF, OW.y / REF, ZO)).multiplyScalar(OWK).setZ(ZO).project(cam);
+    const b = new V3(...toWorld((OW.x + OW.w) / REF, (OW.y + OW.h) / REF, ZO)).multiplyScalar(OWK).setZ(ZO).project(cam);
+    return ptr.x > Math.min(a.x, b.x) && ptr.x < Math.max(a.x, b.x) && ptr.y > Math.min(a.y, b.y) && ptr.y < Math.max(a.y, b.y);
+  }
 
   /* a firing, from the crystal: strength, speed (picture widths a second), sharpness of its front */
   function fireAt(t0, s, v, w) { uP.value[slot].set(t0, s, v, w); slot = (slot + 1) % 4; }
@@ -799,14 +1112,15 @@ export function createRoom(THREE, o) {
     moteU.uRotH.value.setFromMatrix4(rotM.makeRotationFromEuler(rotE).multiply(tiltH));
     uLight.value.copy(moteU.uC.value);
 
-    /* the swarm draws the circuitry out from the crystal; it fires; the painting and the room appear in its light */
+    /* the swarm draws the circuitry out from the crystal; it fires; they and the room appear in its light */
     netU.uBuild.value = (tau - 1.0) / 1.2 * netU.uMax.value;
     netU.uBase.value = 0.5 * sm(0.9, 2.4, tau) * (1 - 0.4 * sm(T_FIRE, T_REST, tau));
     if (o.freezeAt != null) uP.value[0].set((o.jt || 0) + T_FIRE, 1.0, 0.8, 260);
     else if (!firstFire && tau >= T_FIRE) { firstFire = true; fireAt(clock, 1.0, 0.8, 260); lastWave = clock; }
-    picU.uRev.value = (tau - T_FIRE - 0.15) * 0.8 - 0.05;
-    picU.uDev.value = sm(T_FIRE - 0.3, T_FIRE + 0.3, tau);
-    picU.uDimC.value = mix(1, 0.5, sm(T_FIRE, T_FIRE + 1, tau));
+    for (const u of new Set([merU, owlU, veilU].filter(Boolean))) {
+      u.uRev.value = (tau - T_FIRE - 0.15) * 0.8 - 0.05;
+      u.uDev.value = sm(T_FIRE - 0.3, T_FIRE + 0.3, tau);
+    }
     uRoom.value = sm(0.5, T_REST - 0.5, tau);
     uLib.value = sm(T_FIRE - 0.4, T_REST, tau);
     mg.setDrawRange(0, tau > 3.6 ? NK : N);
@@ -817,14 +1131,61 @@ export function createRoom(THREE, o) {
     uFlash.value = flash;
     const pa = clock - pulseAt;
     moteU.uPulse.value = pa < 3 ? sm(0, 0.1, pa) * Math.exp(-pa * 1.6) : 0;
-    moteU.uKeep.value = mix(1, 0.6, kc);
+    moteU.uKeep.value = mix(1, 0.85, kc);
 
     /* Archimedes blinks, every few seconds */
     if (o.freezeAt == null && clock - lastBlink > nextBlink && tau > T_REST - 1) { lastBlink = clock; nextBlink = 4 + R() * 5; }
     const ba = clock - lastBlink;
-    picU.uBlink.value = lastBlink > 0 && ba < 0.34 ? 0.8 * Math.sin(Math.PI * ba / 0.34) : 0;
+    blinkV = lastBlink > 0 && ba < 0.34 ? 0.8 * Math.sin(Math.PI * ba / 0.34) : 0;
+    if (hasOwl) owlU.uBlink.value = blinkV;
+    /* he flies now and then (or when he is clicked): goes to light, flies round the room as an owl of light, lands,
+       and is himself again */
+    if (owlFly) {
+      if (nextFlight === Infinity && tau > T_REST && o.freezeAt == null) nextFlight = clock + 12;
+      if (!flying() && clock > nextFlight && flyAt < clock - 2) startFlight();
+      const t = clock - flyAt, L0 = 0.5 + flyDur, U = owlFly.u, on = flyPath != null && t >= 0 && t < L0 + 1.3;
+      if (hasOwl) owlFly.meshes.forEach((m) => { m.visible = on; });
+      U.uC0.value.copy(moteU.uC.value);
+      U.uArrive.value = o.freezeAt != null && o.freezeAt >= T_REST ? 1 : sm(0.4, 2.6, tau);
+      if (on) {
+        const x = clamp((t - 0.5) / flyDur, 0, 1), uu = x - Math.sin(2 * Math.PI * x) / (2 * Math.PI);
+        pathAt(uu, U.uPos.value);
+        pathAt(Math.min(1, uu + 0.012), fq);
+        fdir.subVectors(fq, U.uPos.value);
+        if (fdir.lengthSq() > 1e-9) { fdir.normalize(); U.uFwd.value.lerp(fdir, 1 - Math.exp(-dt * 6)).normalize(); }
+        U.uRight.value.crossVectors(U.uFwd.value, UPV);
+        if (U.uRight.value.lengthSq() < 1e-6) U.uRight.value.set(1, 0, 0);
+        U.uRight.value.normalize();
+        U.uUp.value.crossVectors(U.uRight.value, U.uFwd.value).normalize();
+        U.uMorph.value = sm(0.3, 1.3, t) * (1 - sm(L0 - 0.9, L0 + 0.3, t));
+        if (hasOwl) {
+          U.uA.value = sm(0, 0.5, t) * (1 - sm(L0 + 0.3, L0 + 1.2, t));
+          owlU.uGone.value = sm(0, 0.9, t) * (1 - sm(L0 + 0.05, L0 + 0.9, t));
+        }
+        beat += dt * Math.PI * 2 * 1.3;
+        const amp = (0.25 + 0.4 * (0.5 + 0.5 * Math.sin(clock * 0.7))) * (fdir.y < -0.15 ? 0.35 : 1);
+        U.uFlap.value = amp * Math.sin(beat) * U.uMorph.value;
+        if (t > L0 + 1.2) nextFlight = clock + 40 + R() * 25;
+      } else {
+        if (hasOwl) owlU.uGone.value = 0;
+        U.uMorph.value = 0;
+      }
+      if (veilU) veilU.uVeil.value = 0.55 * (1 - U.uMorph.value) * (o.freezeAt != null && o.freezeAt >= T_REST ? 1 : sm(1.5, 3.0, tau));
+      if (!hasOwl) {
+        U.uA.value = sm(0.2, 1.0, tau);
+        U.uBlink.value = blinkV;
+        U.uTilt.value = -tiltV;
+      }
+    }
+    /* and now and then cocks his head a touch, holds it, and brings it back */
+    if (OW && !flying()) {
+      if (o.freezeAt == null && clock > nextTilt && tau > T_REST + 3) { tiltAt = clock; tiltTo = (R() < 0.5 ? -1 : 1) * (0.035 + R() * 0.025); nextTilt = clock + 9 + R() * 8; }
+      const ta = clock - tiltAt;
+      tiltV = tiltTo * sm(0, 0.9, ta) * (1 - sm(2.6, 3.6, ta));
+      if (hasOwl) owlU.uTilt.value = tiltV;
+    }
 
-    /* the eye drifts, and leans toward the pointer: the water, the stars and the circuitry move; the painting does not stretch */
+    /* the eye drifts, and leans toward the pointer: the shelves, the water, the stars and Archimedes move against Merlyn; nothing stretches */
     const f = 1 - Math.exp(-dt * 2.2);
     eye.x += (aim.x - eye.x) * f; eye.y += (aim.y - eye.y) * f;
     const calm = sm(1.0, 4.0, tau);
@@ -836,7 +1197,7 @@ export function createRoom(THREE, o) {
     cam.updateMatrixWorld();
     cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    /* the pointer, on the painting: the circuitry under it glows */
+    /* the pointer, on Merlyn: the circuitry under it glows */
     if (ptr.x < 5) {
       ray.set(ptr.x, ptr.y, 0.5).unproject(cam).sub(cam.position).normalize();
       cp.copy(cam.position).addScaledVector(ray, (NZ - cam.position.z) / ray.z);
@@ -875,7 +1236,7 @@ export function createRoom(THREE, o) {
     if (dead) return;
     raf = requestAnimationFrame(tick);
     const gap = now - last;
-    if (tau > T_REST + 1 && clock - moved > 2 && uFlash.value < 0.05 && gap < 30) return;
+    if (tau > T_REST + 1 && clock - moved > 2 && uFlash.value < 0.05 && !flying() && gap < 30) return;
     last = now;
     step(Math.min(0.05, gap / 1000));
     adapt(gap);
@@ -887,7 +1248,7 @@ export function createRoom(THREE, o) {
   return {
     step,
     get time() { return tau; },
-    info() { return { tier: tier.name, dpr, bloom: bloomOn, halfFloat: halfRT, motes: N, keepers: NK, nodes: net.n, lines: M, tau }; },
+    info() { return { tier: tier.name, dpr, bloom: bloomOn, halfFloat: halfRT, motes: N, keepers: NK, nodes: net.n, lines: M, books, owl: owlFly ? owlFly.n : 0, flying: !!flying(), tau }; },
     start() {
       last = performance.now();
       step(0);
@@ -905,6 +1266,7 @@ export function createRoom(THREE, o) {
     pointer(x, y) { aim.x = clamp(x, -1, 1); aim.y = clamp(y, -1, 1); ptr.x = aim.x; ptr.y = aim.y; moved = clock; },
     /* a click: the circuitry fires from the crystal */
     pulse() {
+      if (owlFly && !flying() && tau > T_REST - 0.5 && onOwl()) { startFlight(); moved = clock; return; }
       if (tau > T_FIRE + 0.4 && clock - pulseAt > 0.5) { pulseAt = clock; moved = clock; fireAt(clock, 1.1, 0.95, 320); }
     },
     resize(w, h) { W = w; H = h; layout(); },
@@ -915,7 +1277,7 @@ export function createRoom(THREE, o) {
       if (o.canvas && o.canvas.removeEventListener) o.canvas.removeEventListener("webglcontextlost", lost);
       for (const sc of [scene, post]) sc.traverse((obj) => { if (obj.geometry) obj.geometry.dispose(); if (obj.material) obj.material.dispose(); });
       for (const m of [preMat, downMat, upMat, raysMat, finMat, copyMat]) m.dispose();
-      tex.dispose(); rtScene.dispose(); rtPrev.dispose(); mips.forEach((m) => m.dispose());
+      texM.dispose(); texO.dispose(); rtScene.dispose(); rtPrev.dispose(); mips.forEach((m) => m.dispose());
       renderer.dispose();
       if (renderer.forceContextLoss) renderer.forceContextLoss();
     },
