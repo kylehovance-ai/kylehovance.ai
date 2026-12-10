@@ -30,7 +30,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-const REF = "merlyn-square.jpg", N = 1408, OUT = "portal/figures", GAP = 16;
+const REF = "tools/figures/merlyn-square.jpg", N = 1408, OUT = "portal/figures", GAP = 16;
 const args = process.argv.slice(2), fillHoles = args.includes("--fill-holes");
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
 const bothSrc = opt("--owl"), hintSrc = opt("--owl-hint"), motes = args.includes("--owl-motes");
