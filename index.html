@@ -708,17 +708,11 @@
       .mk text { font-family: var(--serif); font-style: italic; font-size: 24px; fill: #f3c97a; stroke: #0b1029; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
       @keyframes ripple { 0% { opacity: 0.95; transform: scale(0.6); } 100% { opacity: 0; transform: scale(6.5); } }
 
-      /* the amoeba */
-      .am-goo { fill: #f3c97a; }
-      .am-nucleus { fill: #fff8e6; }
-      .am-glow { animation: breathe 4s ease-in-out infinite; }
-      .pod { transform-box: fill-box; transform-origin: center; animation: pod 5s ease-in-out infinite; }
-      .pod2 { animation-name: pod-b; animation-duration: 6.2s; animation-delay: -2s; }
-      .pod3 { animation-name: pod-c; animation-duration: 4.4s; animation-delay: -1s; }
-      .pod4 { animation-name: pod-b; animation-duration: 7s; animation-delay: -4s; }
-      @keyframes pod { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(5px, -1px) scale(1.1); } }
-      @keyframes pod-b { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-3px, 4px) scale(0.9); } }
-      @keyframes pod-c { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-4px, -4px); } }
+      /* the swarm (its motes fly on a canvas over the map; JS adds .swarm-live when they do) */
+      .sw-glow { animation: breathe 4s ease-in-out infinite; }
+      .sw-still circle { fill: #f3c97a; fill-opacity: 0.85; } .sw-still .p { fill: #fff4d2; }
+      .swarm-live .sw-still { display: none; }
+      .swarm-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
       .cave-label { font-family: var(--serif); font-style: italic; font-size: 21px; fill: #f3e6c8; fill-opacity: 0.85; stroke: #0b1029; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
       .compass circle, .compass path { fill: none; stroke: #e0b45a; stroke-opacity: 0.5; stroke-width: 1; }
@@ -1499,10 +1493,6 @@
                       <stop offset="0.3" stop-color="#f3c97a" stop-opacity="0.45" />
                       <stop offset="1" stop-color="#f3c97a" stop-opacity="0" />
                     </radialGradient>
-                    <filter id="goo" x="-80%" y="-80%" width="260%" height="260%" color-interpolation-filters="sRGB">
-                      <feGaussianBlur in="SourceGraphic" stdDeviation="2.6" result="b" />
-                      <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 14 -5.5" />
-                    </filter>
                     <!-- what the light has reached: the trail's wide wake, each side passage, each chamber -->
                     <mask id="seen" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="760">
                       <rect width="600" height="760" fill="#000" />
@@ -1626,18 +1616,11 @@
                       </g>
                     </g>
 
-                    <g class="amoeba" transform="translate(300 690)">
-                      <circle class="am-glow" r="50" fill="url(#glowGrad)" />
-                      <g class="am-body">
-                        <g class="am-goo" filter="url(#goo)">
-                          <circle r="10.5" />
-                          <circle class="pod pod1" cx="10" cy="1" r="5.5" />
-                          <circle class="pod pod2" cx="-6" cy="8" r="5" />
-                          <circle class="pod pod3" cx="-8" cy="-6" r="4.5" />
-                          <circle class="pod pod4" cx="4" cy="-10" r="4" />
-                        </g>
-                        <circle class="am-nucleus" cx="-1.5" cy="-1" r="3.4" />
-                      </g>
+                    <!-- the swarm: gold motes. This is them at rest, where the trail ends (no JS, or reduced motion);
+                         with JS they fly the trail on a canvas over the map, and this group carries only their glow. -->
+                    <g class="swarm" transform="translate(300 690)">
+                      <circle class="sw-glow" r="50" fill="url(#glowGrad)" />
+                      <g class="sw-still"><circle class="p" cx="9.8" cy="-3.4" r="0.8" /><circle cx="15.3" cy="3.5" r="1.0" /><circle cx="5.4" cy="10.3" r="1.4" /><circle cx="-13.8" cy="0.5" r="1.2" /><circle cx="4.5" cy="-6.9" r="0.8" /><circle class="p" cx="10.2" cy="-1.2" r="1.0" /><circle cx="11.1" cy="-6.7" r="1.1" /><circle cx="-0.4" cy="2.3" r="1.8" /><circle cx="-3.9" cy="-4.2" r="1.1" /><circle cx="-9.1" cy="6.8" r="1.5" /><circle class="p" cx="-8.8" cy="-9.3" r="1.7" /><circle cx="10.2" cy="5.6" r="0.8" /><circle cx="-20.6" cy="-1.1" r="0.9" /><circle cx="-18.2" cy="-7.9" r="1.5" /><circle cx="-4.4" cy="9.7" r="1.1" /><circle class="p" cx="13.2" cy="7.0" r="1.5" /><circle cx="-2.4" cy="-5.7" r="1.5" /><circle cx="11.5" cy="-12.3" r="1.3" /><circle cx="5.5" cy="2.6" r="1.3" /><circle cx="13.7" cy="1.9" r="1.7" /><circle class="p" cx="-4.6" cy="-10.7" r="0.9" /><circle cx="10.5" cy="-1.5" r="1.1" /><circle cx="-9.7" cy="1.0" r="1.1" /><circle cx="15.1" cy="-9.3" r="0.9" /><circle cx="6.7" cy="4.9" r="1.4" /><circle class="p" cx="6.3" cy="10.0" r="1.5" /><circle cx="11.6" cy="-1.4" r="1.5" /><circle cx="6.0" cy="4.5" r="1.2" /><circle cx="-8.6" cy="1.3" r="1.2" /><circle cx="-11.7" cy="-6.4" r="1.0" /><circle class="p" cx="5.6" cy="0.0" r="0.8" /><circle cx="-9.8" cy="5.1" r="1.6" /><circle cx="-3.9" cy="-10.7" r="1.8" /><circle cx="5.3" cy="-1.7" r="0.9" /></g>
                     </g>
 
                     <text class="cave-label" x="324" y="46">your business</text>
@@ -2481,10 +2464,9 @@
         try { lens = lines.map(function (p) { return p.getTotalLength(); }); } catch (e) { return; }
         if (!lens.every(function (l) { return l > 0; })) return;
         var trail = svg.querySelectorAll(".seg"), seen = svg.querySelectorAll(".rvseg");
-        var amoeba = svg.querySelector(".amoeba");
-        var body = svg.querySelector(".am-body");
+        var glow = svg.querySelector(".swarm");
         var stages = Array.prototype.slice.call(band.querySelectorAll(".stage"));
-        if (trail.length !== N || seen.length !== N || !amoeba || !body) return;
+        if (trail.length !== N || seen.length !== N || !glow) return;
         function draw(i, e) {
           var off = ((1 - e) * (lens[i] + 2)).toFixed(1);
           trail[i].style.strokeDashoffset = off;
@@ -2495,7 +2477,60 @@
           draw(i, 0);
         }
         band.classList.add("map-anim");
-        amoeba.setAttribute("transform", "translate(300 -40)");
+        glow.setAttribute("transform", "translate(300 -40)");
+
+        /* The swarm: gold motes, a murmuration in miniature, drawn on a canvas over the map. They flock between where
+           the light is and a point a little ahead of it, so the cloud reaches forward along the trail; at each
+           chamber a few break off to probe the side passage, then fly back. They fly only while the map is on
+           screen, at about 30 frames a second. */
+        var tail = { x: 300, y: -40 }, head = { x: 300, y: -40 }, probe = null, M = [], fly = null;
+        (function () {
+          var cv = document.createElement("canvas"), g = cv.getContext && cv.getContext("2d");
+          if (!g) return;
+          cv.className = "swarm-cv"; cv.setAttribute("aria-hidden", "true");
+          svg.parentNode.appendChild(cv);
+          band.classList.add("swarm-live");
+          var dot = document.createElement("canvas"), d = dot.getContext("2d"), gr = d.createRadialGradient(8, 8, 0, 8, 8, 8);
+          dot.width = dot.height = 16;
+          gr.addColorStop(0, "rgba(255,244,210,1)"); gr.addColorStop(0.3, "rgba(243,201,122,0.8)"); gr.addColorStop(1, "rgba(243,201,122,0)");
+          d.fillStyle = gr; d.fillRect(0, 0, 16, 16);
+          for (var m = 0; m < 140; m++) {
+            var r = Math.sqrt(Math.random()) * 21, a = Math.random() * 6.283;
+            M.push({ x: 300, y: -40 - Math.random() * 30, vx: 0, vy: 0, ox: Math.cos(a) * r, oy: Math.sin(a) * r, f: Math.random(),
+              w: (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.5), ph: Math.random() * 6.283, s: 0.6 + Math.random() * 0.8, pr: m % 4 === 0 });
+          }
+          var on = false, raf = 0, last = 0;
+          function frame(now) {
+            raf = on ? requestAnimationFrame(frame) : 0;
+            if (now - last < 30) return;
+            var dt = Math.min(0.05, (now - last) / 1000), T = now / 1000;
+            last = now;
+            var dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr), k = W / 600;
+            if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+            g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+            g.globalCompositeOperation = "lighter";
+            var pp = null;
+            if (probe) {
+              var u = (now - probe.t0) / 2600;
+              if (u >= 1) probe = null;
+              else pp = probe.el.getPointAtLength(probe.len * Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.92);
+            }
+            for (var i = 0; i < M.length; i++) {
+              var q = M[i], c = Math.cos(T * q.w), sn = Math.sin(T * q.w), br = 1 + 0.3 * Math.sin(T * 1.3 + q.ph);
+              var ox = (q.ox * c - q.oy * sn) * br, oy = (q.ox * sn + q.oy * c) * br * 0.8, tx, ty;
+              if (pp && q.pr) { tx = pp.x + ox * 0.45; ty = pp.y + oy * 0.45; }
+              else { tx = tail.x + (head.x - tail.x) * q.f + ox; ty = tail.y + (head.y - tail.y) * q.f + oy; }
+              q.vx += ((tx - q.x) * 16 + Math.sin(T * 2.3 + q.ph * 5) * 16) * dt; q.vy += ((ty - q.y) * 16 + Math.cos(T * 1.9 + q.ph * 3) * 16) * dt;
+              q.vx *= 1 - 4.2 * dt; q.vy *= 1 - 4.2 * dt;
+              q.x += q.vx * dt; q.y += q.vy * dt;
+              var z = (2.6 + q.s * 2.6) * k;
+              g.globalAlpha = 0.5 + 0.4 * Math.sin(T * 2.2 + q.ph);
+              g.drawImage(dot, q.x * k - z / 2, q.y * k - z / 2, z, z);
+            }
+          }
+          fly = function (v) { on = v; if (on && !raf) { last = 0; raf = requestAnimationFrame(frame); } };
+          new IntersectionObserver(function (es) { fly(es[es.length - 1].isIntersecting); }).observe(svg);
+        })();
         var reached = 0, target = 0, busy = false;
         var pinned = window.matchMedia("(min-width: 961px), (min-height: 600px)").matches;
         function mark(k) {
@@ -2518,14 +2553,14 @@
             var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
             var at = len * e;
             draw(i, e);
-            var a = line.getPointAtLength(at), b = line.getPointAtLength(Math.min(len, at + 2));
-            var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-            var s = Math.sin(Math.PI * p);
-            amoeba.setAttribute("transform", "translate(" + a.x.toFixed(1) + " " + a.y.toFixed(1) + ")");
-            body.setAttribute("transform", "rotate(" + ang.toFixed(1) + ") scale(" + (1 + 0.45 * s).toFixed(3) + " " + (1 - 0.2 * s).toFixed(3) + ")");
+            var a = line.getPointAtLength(at), b = line.getPointAtLength(Math.min(len, at + 34 * Math.sin(Math.PI * p)));
+            glow.setAttribute("transform", "translate(" + a.x.toFixed(1) + " " + a.y.toFixed(1) + ")");
+            tail = a; head = b;
             if (p < 1) { requestAnimationFrame(frame); return; }
             reached = i + 1;
             mark(reached);
+            var fe = svg.querySelector("#feel" + reached);
+            if (fe && fly) { try { probe = { el: fe, len: fe.getTotalLength(), t0: performance.now() + 250 }; } catch (e) {} }
             step();
           }
           requestAnimationFrame(frame);
