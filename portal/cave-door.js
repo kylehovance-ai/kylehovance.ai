@@ -123,7 +123,7 @@ export async function open(o = {}) {
     rail.forEach((b, k) => { b.classList.toggle("is-here", k === i); b.classList.toggle("is-past", k < i); if (k === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
   }
   function onStage(i, kind) {
-    if (kind === "perch" || kind === "fly" || kind === "flit") { /* Archimedes on the button, or away again */
+    if (kind === "perch" || kind === "fly") { /* Archimedes on the button, or away again */
       root.classList.toggle("is-perched", kind === "perch");
       if (snd) snd.owl(kind);
       return;

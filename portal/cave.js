@@ -13,9 +13,9 @@
    The way out travels as the journey does: the eye flies into the daylight until the light fills the screen, and when
    it clears the eye is falling through space toward the whole cave, which lies below as the Map (the rock is cut away
    only under the flash). The swarm lays itself along the route it walked; then its birds lift off as a flock
-   (portal/flock.js) that follows the pointer and circles it, and wanders over the Map when left alone. Left alone for
-   13 seconds, the flock pours onto the page's button as Archimedes, perched; any move of the pointer and he bursts
-   back into a flock.
+   (portal/flock.js) that follows the pointer and circles it, and wanders over the Map when left alone. 13 seconds
+   after it lifts off, whatever the pointer is doing, the flock pours onto the page's button as Archimedes, perched;
+   touch him and he bursts back into a flock, and returns 13 seconds later.
 
    Small shaders of our own on three.js (passed in), and the Talk to Kyle ride's light chain (portal/journey.js): a
    guard against bad pixels, bloom, and a finish of vignette, shoulder and grain. No textures, no network, nothing
@@ -1126,7 +1126,7 @@ export function createCave(THREE, o) {
   const INTRO = 5.4; /* the way in: the Map from above, then the dive into the mouth; then the gate waits for Begin */
   const st = { mode: "intro", i: 0, t: 0, from: S_START, to: STOP_S[0], dur: 3.4, paused: false, finale: 0, outT: -1, flash: 0 };
   const SNAP = 3.3; /* the way out: the moment the light fills the screen, and the eye is out in space */
-  const FLOCK_AT = 7.0, OWL_AFTER = 13; /* the birds lift off; left alone this long, they become Archimedes on the button */
+  const FLOCK_AT = 7.0, OWL_AFTER = 13; /* the birds lift off; this long after, whatever the pointer does, they become Archimedes on the button */
   const fk = { on: false, t: 0, tR: Infinity, perched: false, L: [0, 0, 0], LV: [0, 0, 0], moved: -1e9, perch: null, oh: 0.5, D: 3.5, S: 1, th: 0.6, asp: 1 };
   let wasSpace = false, leaveT = -1e9;
   const prevCam = new V3();
@@ -1359,8 +1359,8 @@ export function createCave(THREE, o) {
   const flickR = new V3(1, 0, 0), flickU = new V3(0, 1, 0);
 
   /* the flock at the way out: it lifts off the route, follows the pointer (and circles it), wanders over the Map when
-     left alone, and after OWL_AFTER seconds alone pours onto the page's button as Archimedes, perched. Any move of the
-     pointer and he bursts back into a flock */
+     left alone, and OWL_AFTER seconds after it lifts off pours onto the page's button as Archimedes, perched, whatever
+     the pointer is doing. Touch him and he bursts back into a flock, and comes back OWL_AFTER seconds later */
   const fh = [0, 0, 0], mc = new V3();
   const owlHome = (i, out) => { out[0] = fk.px + owl.X[i] * fk.oh; out[1] = fk.py + owl.Y[i] * fk.oh; out[2] = 0; };
   const curHome = (i, out) => { out[0] = flock.pos[i * 4]; out[1] = flock.pos[i * 4 + 1]; out[2] = flock.pos[i * 4 + 2]; };
@@ -1374,6 +1374,7 @@ export function createCave(THREE, o) {
     birdU.uO.value.copy(camPos).addScaledVector(fwd, D * U);
     fk.th = Math.tan((cam.fov * Math.PI) / 360); fk.asp = Wd / Ht;
     const hx = fk.th * fk.asp * D, hy = fk.th * D, narrow = fk.asp < 0.8;
+    fk.hx = hx; fk.hy = hy;
     fk.S = narrow ? 0.7 : 1.2;
     const toF = (x, y, z, out) => {
       const vx = x - birdU.uO.value.x, vy = y - birdU.uO.value.y, vz = z - birdU.uO.value.z;
@@ -1406,24 +1407,24 @@ export function createCave(THREE, o) {
     const k = 1 - Math.exp(-dt * (live ? 3 : homing ? 2 : 1.1)), ox = fk.L[0], oy = fk.L[1];
     fk.L[0] += (tx - fk.L[0]) * k; fk.L[1] += (ty - fk.L[1]) * k;
     fk.LV[0] = clamp((fk.L[0] - ox) / dt, -3, 3); fk.LV[1] = clamp((fk.L[1] - oy) / dt, -3, 3); fk.LV[2] = 0;
-    /* left alone long enough, the flock becomes the owl */
-    if (!homing && fk.perch && T - Math.max(fk.t0, fk.moved) > OWL_AFTER) { fk.tR = fk.t; fk.dist = 0; }
+    /* thirteen seconds after it lifts off, the flock becomes the owl, whatever the pointer does */
+    if (!homing && fk.perch && T - fk.t0 > OWL_AFTER) fk.tR = fk.t;
     flock.step(dt, fk.t, { lure: fk.L, lureV: fk.LV, tR: fk.tR, home: owlHome, floor: -hy * 1.1, avoid: live && !homing ? [[ptr.tx * hx, ptr.ty * hy, 0.24 * fk.S]] : [], D, size: fk.S });
     aP.needsUpdate = true;
     if (homing && !fk.perched && flock.done()) { fk.perched = true; if (o.onStage) o.onStage(5, "perch"); }
     birdU.uOn.value = sm(0, 0.5, fk.t);
     birdU.uBlink.value = fk.perched ? 1 - 0.85 * sm(0.0, 0.05, (T % 4.3) - 3.9) * (1 - sm(0.1, 0.2, (T % 4.3) - 3.9)) : 1;
   }
-  /* the pointer moved: the flock follows it; Archimedes, landing or perched, bursts back into a flock */
-  function stir(dx, dy) {
+  /* the pointer moved: the flock follows it. Archimedes, once perched, bursts back into a flock only when the pointer
+     touches him; then the thirteen seconds start again */
+  function stir(nx, ny) {
     fk.moved = T;
-    if (!fk.on || fk.tR >= 1e9) return;
-    fk.dist = (fk.dist || 0) + Math.hypot(dx, dy);
-    if (fk.dist < 0.04) return;
-    const was = fk.perched;
-    if (flock.landed() > 0) flock.burst(curHome, [fk.px, fk.py + fk.oh * 0.5, 0]);
-    fk.tR = Infinity; fk.perched = false;
-    if (o.onStage) o.onStage(5, was ? "fly" : "flit");
+    if (!fk.on || !fk.perched) return;
+    const x = nx * fk.hx, y = ny * fk.hy;
+    if (Math.abs(x - fk.px) > fk.oh * 0.42 || y < fk.py || y > fk.py + fk.oh * 1.08) return;
+    flock.burst(curHome, [fk.px, fk.py + fk.oh * 0.5, 0]);
+    fk.tR = Infinity; fk.perched = false; fk.t0 = T;
+    if (o.onStage) o.onStage(5, "fly");
   }
 
   /* ---------- frame-rate guard: one way, down only (sharpness, then bloom) ---------- */
@@ -1483,7 +1484,7 @@ export function createCave(THREE, o) {
     },
     pointer(x, y, on) {
       const nx = clamp(x, -1, 1), ny = clamp(y, -1, 1);
-      if (on) stir(nx - ptr.tx, ny - ptr.ty);
+      if (on) stir(nx, ny);
       ptr.tx = nx; ptr.ty = ny; ptr.onT = on ? 1 : 0;
     },
     /* the page's button at the way out, where Archimedes lands (its rectangle on the screen, -1..1, y up) */
