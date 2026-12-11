@@ -10,13 +10,15 @@
      II   the sonar: two pings and their echoes; the network's chord (B-flat)
      III  the lights: small high bells; the crystal's chord (F)
      IV   danger: a low, uneasy beat, in time with the red lights, over a chord that does not resolve (A sus)
-     V    the torch: the swarm rising (bells climbing), then it catches (a rush and a thump), and it burns (a roar
-          and crackle) until the swarm lets go; its chord (C)
-     VI   the way out: the theme whole, a wide D major opening as the eye rises, and bells as the swarm lifts off
+     V    the torch: it catches (a rush and a thump), and it burns (a roar with a low body, and crackle) until the
+          swarm lets go; its chord (C)
+     VI   the way out: the theme whole, a wide D major opening; air rising as the eye flies into the light, a bloom
+          of bells as the light fills the screen, and bells as the birds lift off. Archimedes, if he lands on the
+          button, hoots twice; his wings flutter when he goes
    Every chamber's sounds stop when the swarm moves on. Off, the context is suspended, so it costs nothing.
 
    createSound(ctx, { DWELL, IGNITE }) works on any BaseAudioContext (an OfflineAudioContext renders it for tests)
-   and returns { stage(i, kind, at), open(), level(on), pause(p), dispose() }; stage(-1, "gate") is the gate. */
+   and returns { stage(i, kind, at), open(), owl(kind), level(on), pause(p), dispose() }; stage(-1, "gate") is the gate. */
 export function createSound(ctx, o) {
   const IGNITE = o.IGNITE, sr = ctx.sampleRate;
   const now = () => ctx.currentTime;
@@ -150,29 +152,32 @@ export function createSound(ctx, o) {
       lfo(0.54, 0.4, trem.gain, T(0.8)).stop(T(7.3));
     }
     if (i === 4) { /* the torch */
-      for (let k = 0; k < 6; k++) { const s0 = 0.6 + k * 0.2; if (live(s0)) bell(g, T(s0), HIGH[k] / 2, 0.018 + k * 0.003, 0.3); }
       if (live(IGNITE)) {
         const ti = T(IGNITE);
         const rush = noiseSrc(ti - 0.3), lp = ctx.createBiquadFilter(), e = ctx.createGain();
         lp.type = "lowpass"; lp.frequency.setValueAtTime(300, ti - 0.3); lp.frequency.exponentialRampToValueAtTime(2600, ti + 0.05); lp.frequency.exponentialRampToValueAtTime(700, ti + 1.6);
-        e.gain.setValueAtTime(0, ti - 0.3); e.gain.linearRampToValueAtTime(0.28, ti + 0.05); e.gain.exponentialRampToValueAtTime(0.02, ti + 1.8); e.gain.linearRampToValueAtTime(0, ti + 2);
+        e.gain.setValueAtTime(0, ti - 0.3); e.gain.linearRampToValueAtTime(0.36, ti + 0.05); e.gain.exponentialRampToValueAtTime(0.02, ti + 1.8); e.gain.linearRampToValueAtTime(0, ti + 2);
         rush.connect(lp); lp.connect(e); e.connect(g); rush.stop(ti + 2.1);
         const th = ctx.createOscillator(), te = ctx.createGain();
         th.frequency.setValueAtTime(95, ti); th.frequency.exponentialRampToValueAtTime(40, ti + 0.4);
-        te.gain.setValueAtTime(0, ti); te.gain.linearRampToValueAtTime(0.3, ti + 0.01); te.gain.exponentialRampToValueAtTime(1e-4, ti + 0.7);
+        te.gain.setValueAtTime(0, ti); te.gain.linearRampToValueAtTime(0.42, ti + 0.01); te.gain.exponentialRampToValueAtTime(1e-4, ti + 0.9);
         th.connect(te); te.connect(g); th.start(ti); th.stop(ti + 0.75);
       }
       const b0 = Math.max(IGNITE, off), b1 = 6.4;
       if (b0 < b1) { /* it burns: a roar that breathes, and crackle */
         const roar = noiseSrc(T(b0), true), lp = ctx.createBiquadFilter(), e = ctx.createGain(), fl = ctx.createGain();
         lp.type = "lowpass"; lp.frequency.value = 520; fl.gain.value = 0.75;
-        e.gain.setValueAtTime(0, T(b0)); e.gain.linearRampToValueAtTime(0.07, T(b0 + 0.4)); e.gain.setValueAtTime(0.07, T(b1)); e.gain.linearRampToValueAtTime(0, T(7.3));
+        e.gain.setValueAtTime(0, T(b0)); e.gain.linearRampToValueAtTime(0.13, T(b0 + 0.4)); e.gain.setValueAtTime(0.13, T(b1)); e.gain.linearRampToValueAtTime(0, T(7.3));
         roar.connect(lp); lp.connect(fl); fl.connect(e); e.connect(g); roar.stop(T(7.4));
-        lfo(5.3, 0.15, fl.gain, T(b0)).stop(T(7.4)); lfo(7.9, 0.1, fl.gain, T(b0)).stop(T(7.4));
+        lfo(5.3, 0.15, fl.gain, T(b0)).stop(T(7.4)); lfo(7.9, 0.1, fl.gain, T(b0)).stop(T(7.4)); lfo(0.7, 0.2, fl.gain, T(b0)).stop(T(7.4));
+        /* and under it the fire's low body */
+        const rum = noiseSrc(T(b0), true), rl = ctx.createBiquadFilter(), re = ctx.createGain();
+        rl.type = "lowpass"; rl.frequency.value = 140; re.gain.setValueAtTime(0, T(b0)); re.gain.linearRampToValueAtTime(0.22, T(b0 + 0.6)); re.gain.setValueAtTime(0.22, T(b1)); re.gain.linearRampToValueAtTime(0, T(7.3));
+        rum.connect(rl); rl.connect(re); re.connect(g); rum.stop(T(7.4));
         const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1800; hp.connect(g);
-        for (let s0 = b0 + 0.2; s0 < 7.0; s0 += 0.04 + Math.random() * 0.16) {
-          const c = noiseSrc(T(s0)), ce = ctx.createGain(), d = 0.004 + Math.random() * 0.01;
-          ce.gain.setValueAtTime(0.03 + Math.random() * 0.12, T(s0)); ce.gain.exponentialRampToValueAtTime(1e-4, T(s0 + d));
+        for (let s0 = b0 + 0.2; s0 < 7.0; s0 += 0.03 + Math.random() * 0.12) {
+          const c = noiseSrc(T(s0)), ce = ctx.createGain(), d = 0.004 + Math.random() * 0.014;
+          ce.gain.setValueAtTime(0.05 + Math.random() * 0.2 * (Math.random() < 0.15 ? 1.8 : 1), T(s0)); ce.gain.exponentialRampToValueAtTime(1e-4, T(s0 + d));
           c.connect(ce); ce.connect(hp); c.stop(T(s0 + d + 0.01));
         }
       }
@@ -186,7 +191,35 @@ export function createSound(ctx, o) {
         const s = ctx.createOscillator(), sg = ctx.createGain(); s.type = k % 2 ? "triangle" : "sine"; s.frequency.value = f; s.detune.value = (k - 2) * 3;
         sg.gain.value = a; s.connect(sg); sg.connect(lp); s.start(T(s0)); (g.src = g.src || []).push(s);
       });
-      for (let k = 0; k < 10; k++) { const s1 = 6.0 + k * 0.16; if (live(s1)) bell(g, T(s1), HIGH[k % 6] * (k > 5 ? 2 : 1), 0.012, 0.5); } /* the swarm lifts off */
+      if (live(1.6)) { /* flying into the light: air rising to the flash, and a bloom of bells as it fills the screen */
+        const n = noiseSrc(T(1.6)), bp = ctx.createBiquadFilter(), ne = ctx.createGain();
+        bp.type = "bandpass"; bp.Q.value = 0.9; bp.frequency.setValueAtTime(220, T(1.6)); bp.frequency.exponentialRampToValueAtTime(3200, T(3.3));
+        ne.gain.setValueAtTime(0, T(1.6)); ne.gain.linearRampToValueAtTime(0.2, T(3.2)); ne.gain.exponentialRampToValueAtTime(0.002, T(5.2));
+        n.connect(bp); bp.connect(ne); ne.connect(g); ne.connect(send); n.stop(T(5.3));
+      }
+      [587.33, 880, 1174.7, 1760].forEach((f, k) => { const s1 = 3.3 + k * 0.05; if (live(s1)) bell(g, T(s1), f, 0.022 - k * 0.003, 0.6); });
+      for (let k = 0; k < 10; k++) { const s1 = 7.0 + k * 0.16; if (live(s1)) bell(g, T(s1), HIGH[k % 6] * (k > 5 ? 2 : 1), 0.012, 0.5); } /* the birds lift off */
+    }
+  }
+
+  /* Archimedes at the way out: two soft hoots as he lands on the button; a flutter of wings when he goes */
+  function owl(kind) {
+    const t = now();
+    if (kind === "perch") {
+      [[0.15, 0.55], [0.85, 0.9]].forEach(([d0, len], k) => {
+        const s = ctx.createOscillator(), f = ctx.createBiquadFilter(), e = ctx.createGain(), a = t + d0;
+        s.type = "triangle"; s.frequency.setValueAtTime(k ? 349 : 392, a); s.frequency.exponentialRampToValueAtTime(k ? 311 : 349, a + len);
+        f.type = "lowpass"; f.frequency.value = 900;
+        e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(0.05, a + 0.08); e.gain.setValueAtTime(0.05, a + len * 0.6); e.gain.exponentialRampToValueAtTime(1e-4, a + len);
+        s.connect(f); f.connect(e); e.connect(bus); e.connect(send); s.start(a); s.stop(a + len + 0.05);
+        lfo(5.5, 5, s.frequency, a).stop(a + len + 0.05);
+      });
+    } else {
+      const n = noiseSrc(t), bp = ctx.createBiquadFilter(), e = ctx.createGain(), am = ctx.createGain();
+      bp.type = "bandpass"; bp.frequency.value = 900; bp.Q.value = 0.8; am.gain.value = 0.5;
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(kind === "fly" ? 0.14 : 0.07, t + 0.05); e.gain.exponentialRampToValueAtTime(0.002, t + 0.9);
+      n.connect(bp); bp.connect(am); am.connect(e); e.connect(bus); n.stop(t + 1);
+      lfo(17, 0.5, am.gain, t).stop(t + 1);
     }
   }
 
@@ -202,5 +235,5 @@ export function createSound(ctx, o) {
     level(false);
     setTimeout(() => { try { if (ctx.close) ctx.close(); } catch (e) {} }, 350);
   }
-  return { stage, open, level, pause, dispose, master };
+  return { stage, open, owl, level, pause, dispose, master };
 }

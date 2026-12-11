@@ -102,6 +102,15 @@ html.cave-open { overflow: hidden; }
 .cave-end.is-in { opacity: 1; transform: translateY(-50%); }
 .cave-end .map-terms { margin: 0 0 1.2rem; font-family: var(--serif, Georgia, serif); font-style: italic; font-size: 1.45rem; line-height: 1.35; color: var(--cream, #f3e6c8); }
 .cave-dlg.is-out .cave-card { opacity: 0; }
+/* the light at the way out, which the eye flies into (portal/cave.js sets how bright, frame by frame) */
+.cave-flash {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse 80% 70% at 50% 50%, #fffaf0 0%, #fbe7bd 45%, #e9c27a 100%);
+}
+/* Archimedes on the button: the words above him step back, and the button takes his light */
+.cave-end .map-terms, .cave-end .btn { transition: opacity 0.8s ease, box-shadow 0.8s ease; }
+.cave-dlg.is-perched .cave-end .map-terms { opacity: 0.12; }
+.cave-dlg.is-perched .cave-end .btn { box-shadow: 0 0 0 1px rgb(243 201 122 / 0.6), 0 0 38px -4px rgb(243 201 122 / 0.75); }
 .cave-dlg.is-out .cave-rail { opacity: 0.55; }
 @media (max-aspect-ratio: 23/20) {
   .cave-end { right: auto; left: 50%; top: auto; bottom: 5.5rem; transform: translate(-50%, 12px); width: calc(100% - 2.5rem); text-align: center; }
@@ -111,7 +120,7 @@ html.cave-open { overflow: hidden; }
   .cave-gate { bottom: 5.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cave-dlg, .cave-canvas, .cave-card, .cave-end, .cave-gate { transition-duration: 0.01s; }
+  .cave-dlg, .cave-canvas, .cave-card, .cave-end, .cave-gate, .cave-end .map-terms, .cave-end .btn { transition-duration: 0.01s; }
 }
 
 /* the way in: the page's drawing lifts off and grows to the cave's Map, then gives way to it */

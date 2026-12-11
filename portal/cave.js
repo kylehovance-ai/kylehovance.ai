@@ -8,18 +8,24 @@
    shows), becomes that chamber's object, does its one thing, and lets go before it moves on: I light falling in;
    II a network traced on the walls, lit by two sonar pings; III five lights, ranked, the brightest opening into the
    Genome crystal (portal/crystal.js's form); IV a line of posts across a side passage, red lights on the beat; V a
-   torch; VI the swarm lays itself along the whole route it walked, then lifts off it as a murmuration over the Map. The pointer is a lantern: it lights the rock near
-   it, the swarm leans toward it, and the view turns a little to follow. At the way out the eye rises through the rock
-   until the whole cave lies below, and the path it walked is the Map.
+   torch; VI the way out. The pointer is a lantern: it lights the rock near it, the swarm leans toward it, and the view
+   turns a little to follow.
+   The way out travels as the journey does: the eye flies into the daylight until the light fills the screen, and when
+   it clears the eye is falling through space toward the whole cave, which lies below as the Map (the rock is cut away
+   only under the flash). The swarm lays itself along the route it walked; then its birds lift off as a flock
+   (portal/flock.js) that follows the pointer and circles it, and wanders over the Map when left alone. Left alone for
+   13 seconds, the flock pours onto the page's button as Archimedes, perched; any move of the pointer and he bursts
+   back into a flock.
 
    Small shaders of our own on three.js (passed in), and the Talk to Kyle ride's light chain (portal/journey.js): a
    guard against bad pixels, bloom, and a finish of vignette, shoulder and grain. No textures, no network, nothing
    stored. Quality is picked from what the GPU can do and the size of the screen, then only ever steps down.
 
    createCave(THREE, { canvas, width, height, dpr, allowSoftware, onStage, onFail })
-   returns { start, step, next, prev, go, pointer, pause, resize, dispose, state, info }. */
+   returns { start, step, next, prev, go, pointer, perch, pause, resize, dispose, state, info }. */
 import { WALL } from "./cave-plan.js";
 import { rng, QUAD_VS, PRE_FS, DOWN_FS, UP_FS, FINISH_FS } from "./journey.js";
+import { createFlock } from "./flock.js";
 
 const K = 0.06;          /* metres per unit of the drawing (600 x 760): the passage is 4 to 6 m wide */
 const DROP = 0.07;       /* the floor falls this much per metre forward: deeper as you go */
@@ -543,64 +549,80 @@ void main(){
         q = uShapeB + uShapeR * x + Fw * (0.5 + 1.3 * u3) * (1.0 - 0.3 * lt) + vec3(0.0, 0.95 * (1.0 - lt) * (1.0 - lt), 0.0);
         tc = vec3(1.0, 0.3, 0.1); tb = (1.0 - lt) * (0.4 + 0.5 * uPulse); tw = 0.1; ts = 0.75; delay = 0.9;
       }
-    } else if (uShape > 5.5) {    /* the way out: the swarm lays itself along the whole route, then lifts off it as one */
+    } else if (uShape > 5.5) {    /* the way out, seen from space: the swarm lays itself along the whole route; then its
+                                     birds lift off as a flock (drawn by BIRD_VS) and the rest stay as the route's light */
       own = 2.0;
-      float sn = aRoute.w;
+      float sn = aRoute.w - 2.0 * step(1.5, aRoute.w);
       vec3 rp = aRoute.xyz + vec3(0.0, 0.05 * sin(uTime * 2.0 + sn * 70.0), 0.0);
       float ft = clamp((uForm * 1.6 - (1.0 - sn) * 0.9) / 0.7, 0.0, 1.0); ft = ft * ft * (3.0 - 2.0 * ft);
-      vec3 on = mix(p, rp, ft); on.y += 0.12 * length(rp - p) * sin(3.1416 * ft);
-      float g = clamp((uForm2 * 1.7 - sn * 0.7) / 0.9, 0.0, 1.0); g = g * g * (3.0 - 2.0 * g);
-      q = mix(on, murm(u1, u2, u3), g); q.y += 2.0 * sin(3.1416 * g);
+      q = mix(p, rp, ft); q.y += 0.12 * length(rp - p) * sin(3.1416 * ft);
       float spark = exp(-pow((sn - fract(uTime * 0.2)) * 14.0, 2.0));
-      tc = vec3(1.0, 0.7, 0.32); tb = mix(0.55 + 1.6 * spark, 1.5, g); tw = 0.5; ts = mix(1.0, 1.35, g);
-      f = max(ft, g);
+      tc = vec3(1.0, 0.7, 0.32); tb = (0.55 + 1.6 * spark) * (1.0 - 0.45 * uForm2); tw = 0.5; ts = 1.0;
+      f = ft;
     } else
-    /* the torch (chamber V): the swarm stands up as a torch, foot first, then the handle, the eight-ribbed cage,
-       and the flame catches; a flame mote rises, cools and is born again */
-    if (role < 0.06) {            /* the foot: a low cairn the handle stands in */
-      float ang = u2 * 6.2831, el = u1 * 1.45;
-      float rr = 0.26 * (0.85 + 0.15 * sin(ang * 5.0 + u3 * 3.0));
-      q = vec3(cos(ang) * sin(el) * rr, cos(el) * rr * 0.55, sin(ang) * sin(el) * rr);
-      tc = vec3(0.62, 0.34, 0.12); tb = 0.55; delay = 0.0;
-    } else if (role < 0.25) {     /* the handle, bound in a spiral wrap */
-      float y = 0.08 + u1 * 1.14, ang = u2 * 6.2831;
-      float wrap = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(y * 30.0 + ang));
-      float rad = mix(0.042, 0.068, y / 1.22) + 0.008 * wrap;
-      q = vec3(cos(ang) * rad, y, sin(ang) * rad);
-      tc = mix(vec3(0.6, 0.32, 0.1), vec3(1.0, 0.7, 0.3), 0.3 + 0.7 * wrap); tb = 0.55 + 0.55 * wrap; tw = 0.35; delay = 0.06 + 0.34 * u1;
-    } else if (role < 0.37) {     /* the cage: eight ribs and three rings */
-      float y, ang;
-      if (u3 < 0.62) { y = 1.22 + u1 * 0.34; ang = (floor(u2 * 8.0) + 0.5) * 0.7854; }
-      else { y = u3 < 0.76 ? 1.22 : u3 < 0.88 ? 1.39 : 1.56; ang = u2 * 6.2831; }
-      float k = (y - 1.22) / 0.34, rad = mix(0.07, 0.21, pow(k, 0.75));
-      q = vec3(cos(ang) * rad, y, sin(ang) * rad);
-      tc = vec3(1.0, 0.72, 0.32); tb = 1.0; tw = 0.55; delay = 0.42 + 0.12 * k;
-    } else if (role < 0.88) {     /* the flame: a core and six tongues that lick up, sway and taper to their tips */
-      float lt = fract(uTime * (0.55 + 0.4 * u1) + u2);
-      float k = floor(u3 * 6.0), core = step(fract(u3 * 6.0), 0.3);
-      float lick = 0.5 + 0.5 * sin(uTime * (1.9 + 0.41 * k) + k * 1.9) * sin(uTime * 0.77 + k * 4.1);
-      float H = core > 0.5 ? 1.3 + 0.15 * sin(uTime * 3.1) : mix(0.7, 1.95, lick);
-      float y = 1.36 + H * lt;
-      float ta = (k + 0.5) * 1.0472 + 0.5 * sin(uTime * 0.6 + k);
-      vec2 c = vec2(cos(ta), sin(ta)) * (core > 0.5 ? 0.0 : 0.07 + 0.07 * sin(lt * 3.1416));
-      c += lt * lt * vec2(0.2 * sin(uTime * 3.7 + k * 1.3 - lt * 4.0), 0.2 * cos(uTime * 3.1 + k * 2.1 - lt * 3.5));
-      float R = (core > 0.5 ? 0.19 : 0.09) * pow(1.0 - lt, 0.9) * smoothstep(0.0, 0.1, lt) + 0.01;
-      float rr = R * sqrt(fract(u1 * 7.7 + u3 * 3.3)), ang = u1 * 6.2831 + lt * 3.0;
-      q = vec3(c.x + cos(ang) * rr, y, c.y + sin(ang) * rr);
-      float heat = (1.0 - lt) * (core > 0.5 ? 1.0 : 0.85);
-      tc = mix(vec3(0.6, 0.07, 0.03), vec3(1.0, 0.34, 0.06), smoothstep(0.0, 0.3, heat));
-      tc = mix(tc, vec3(1.0, 0.64, 0.18), smoothstep(0.3, 0.62, heat));
-      tc = mix(tc, vec3(1.0, 0.9, 0.64), smoothstep(0.7, 0.95, heat));
-      tb = smoothstep(0.0, 0.08, lt) * (1.0 - smoothstep(0.7, 1.0, lt)) * (core > 0.5 ? 0.75 : 1.35); ts = 1.15; tw = 0.25 * smoothstep(0.55, 0.95, heat); delay = 0.66 + 0.16 * u1;
-    } else {                      /* embers, thrown up and drifting off */
-      float lt = fract(uTime * 0.3 * (0.7 + 0.6 * u1) + u2);
-      vec2 dr = vec2(cos(u3 * 6.2831), sin(u3 * 6.2831)) * (0.08 + 0.7 * lt * u1) + 0.3 * lt * vec2(sin(uTime * 1.3 + u3 * 9.0), cos(uTime * 1.1 + u1 * 9.0));
-      q = vec3(dr.x, 1.7 + 2.1 * lt, dr.y);
-      tw = 0.1; tc = vec3(1.0, 0.46, 0.12); tb = (1.0 - lt) * (0.55 + 0.45 * sin(uTime * 13.0 + u2 * 40.0)); ts = 0.75; delay = 0.8;
+    /* the torch (chamber V), ornate as the vitrine is: an eight-sided plinth with studs, a fluted gilt column with
+       collars, a crown of eight curved ribs with a stud on each tip, and the flame: a white core and eight tongues
+       that lick up and sway, embers spiralling round it, and a ring of light that turns at the crown. The ornament
+       is carried by light (bands that run round and up the gold), never by drawn outlines */
+    {
+      float gl = 0.5 + 0.5 * sin(uTime * 2.2 - 0.0);
+      if (role < 0.08) {          /* the plinth: two eight-sided steps, a stud at each corner */
+        float side = floor(u2 * 8.0), a0 = side * 0.7854, a1 = a0 + 0.7854, st = step(0.5, u3);
+        float R = st > 0.5 ? 0.22 : 0.3, y = st > 0.5 ? 0.11 + 0.07 * u1 : 0.04 * u1;
+        vec2 e = mix(vec2(cos(a0), sin(a0)), vec2(cos(a1), sin(a1)), fract(u2 * 8.0)) * R;
+        float stud = step(0.9, u1);
+        if (stud > 0.5) { e = vec2(cos(a0), sin(a0)) * (R + 0.012); y = st > 0.5 ? 0.18 : 0.045; }
+        q = vec3(e.x, y, e.y);
+        float band = pow(0.5 + 0.5 * sin(atan(e.y, e.x) * 16.0 + y * 40.0 - uTime * 2.4), 6.0);
+        tc = vec3(1.0, 0.7, 0.3); tb = 0.5 + 0.9 * band + 2.2 * stud; tw = 0.35 + 0.4 * stud; ts = 1.0 + 0.4 * stud; delay = 0.05 * u1;
+      } else if (role < 0.23) {   /* the column: eight flutes, three collars, light running up it */
+        float y = 0.18 + u1 * 1.06, col = step(0.82, u3);
+        float ang = col > 0.5 ? u2 * 6.2831 : (floor(u2 * 8.0) + 0.5) * 0.7854 + 0.25 * y;
+        if (col > 0.5) y = u3 < 0.88 ? 0.34 : u3 < 0.94 ? 0.76 : 1.18;
+        float rad = mix(0.05, 0.075, y / 1.24) + (col > 0.5 ? 0.022 : 0.0);
+        q = vec3(cos(ang) * rad, y, sin(ang) * rad);
+        float run = exp(-pow((fract(y * 0.8 - uTime * 0.45) - 0.5) * 7.0, 2.0));
+        tc = mix(vec3(0.85, 0.5, 0.18), vec3(1.0, 0.76, 0.36), col); tb = 0.6 + 1.3 * run + 0.9 * col; tw = 0.35 + 0.3 * col; delay = 0.08 + 0.34 * u1;
+      } else if (role < 0.36) {   /* the crown: eight ribs that curve out and up, a rim, a stud on each tip */
+        float k = floor(u2 * 8.0), a = (k + 0.5) * 0.7854, t = u1, rim = step(0.8, u3);
+        float y = 1.24 + 0.42 * t, rad = 0.07 + 0.2 * pow(t, 0.7) + 0.03 * sin(t * 6.2831);
+        if (rim > 0.5) { a = u2 * 6.2831; y = u3 < 0.9 ? 1.66 : 1.42; rad = u3 < 0.9 ? 0.275 : 0.17; }
+        float tip = step(0.96, t) * (1.0 - rim);
+        q = vec3(cos(a) * rad, y + 0.04 * tip, sin(a) * rad);
+        float band = pow(0.5 + 0.5 * sin(a * 8.0 + y * 30.0 + uTime * 3.0), 5.0);
+        tc = vec3(1.0, 0.74, 0.34); tb = 0.85 + 0.9 * band + 2.6 * tip; tw = 0.5 + 0.4 * tip; ts = 1.0 + 0.5 * tip; delay = 0.42 + 0.14 * t;
+      } else if (role < 0.86) {   /* the flame: a core and eight tongues */
+        float lt = pow(fract(uTime * (0.6 + 0.45 * u1) + u2), 1.35); /* denser near the root, where a flame is brightest */
+        float k = floor(u3 * 8.0), core = step(fract(u3 * 8.0), 0.38);
+        float lick = 0.5 + 0.5 * sin(uTime * (1.9 + 0.37 * k) + k * 1.9) * sin(uTime * 0.77 + k * 4.1);
+        float H = core > 0.5 ? 1.35 + 0.2 * sin(uTime * 3.1) : mix(0.85, 2.1, lick);
+        float y = 1.46 + H * lt;
+        float ta = (k + 0.5) * 0.7854 + 0.6 * sin(uTime * 0.6 + k) + lt * 1.2;
+        vec2 c = vec2(cos(ta), sin(ta)) * (core > 0.5 ? 0.0 : 0.12 + 0.08 * sin(lt * 3.1416));
+        c += lt * lt * vec2(0.11 * sin(uTime * 3.7 + k * 1.3 - lt * 4.0), 0.11 * cos(uTime * 3.1 + k * 2.1 - lt * 3.5));
+        float R = (core > 0.5 ? 0.25 : 0.13) * pow(1.0 - lt, 0.8) * smoothstep(0.0, 0.08, lt) + 0.015;
+        float rr = R * sqrt(fract(u1 * 7.7 + u3 * 3.3)), ang = u1 * 6.2831 + lt * 3.0;
+        q = vec3(c.x + cos(ang) * rr, y, c.y + sin(ang) * rr);
+        float heat = (1.0 - lt) * (core > 0.5 ? 1.0 : 0.85);
+        tc = mix(vec3(0.6, 0.07, 0.03), vec3(1.0, 0.34, 0.06), smoothstep(0.0, 0.3, heat));
+        tc = mix(tc, vec3(1.0, 0.64, 0.18), smoothstep(0.3, 0.62, heat));
+        tc = mix(tc, vec3(1.0, 0.9, 0.64), smoothstep(0.7, 0.95, heat));
+        tb = smoothstep(0.0, 0.06, lt) * (1.0 - smoothstep(0.75, 1.0, lt)) * (core > 0.5 ? 1.25 : 2.0); ts = 1.45; tw = 0.25 * smoothstep(0.55, 0.95, heat); delay = 0.66 + 0.16 * u1;
+      } else if (role < 0.96) {   /* embers, spiralling up round the flame and away */
+        float lt = fract(uTime * 0.28 * (0.7 + 0.6 * u1) + u2), a = u3 * 6.2831 + lt * 7.0 + uTime * 0.6;
+        float rr = 0.14 + 0.5 * lt * (0.4 + u1);
+        q = vec3(cos(a) * rr, 1.7 + 2.6 * lt, sin(a) * rr) + 0.25 * lt * vec3(sin(uTime * 1.3 + u3 * 9.0), 0.0, cos(uTime * 1.1 + u1 * 9.0));
+        tw = 0.1; tc = vec3(1.0, 0.5, 0.14); tb = (1.0 - lt) * (0.6 + 0.6 * sin(uTime * 13.0 + u2 * 40.0)); ts = 0.8; delay = 0.8;
+      } else {                    /* a ring of light that turns at the crown */
+        float a = u1 * 6.2831 + uTime * 0.5, w = 0.012 * sin(u2 * 40.0);
+        q = vec3(cos(a) * (0.36 + w), 1.58 + 0.03 * sin(a * 8.0 + uTime * 2.0), sin(a) * (0.36 + w));
+        float band = pow(0.5 + 0.5 * sin(a * 8.0 - uTime * 4.0), 8.0);
+        tc = vec3(1.0, 0.8, 0.45); tb = 0.35 + 1.6 * band; tw = 0.6; ts = 0.8; delay = 0.95;
+      }
     }
     if (f < 0.0) { f = clamp((uForm * 1.75 - delay) / 0.55, 0.0, 1.0); f = f * f * (3.0 - 2.0 * f); }
     f *= 1.0 - pm * uProbeW; /* the probe's motes stay with the probe */
-    if (uShape > 4.5 && uShape < 5.5) q *= 1.2;
+    if (uShape > 4.5 && uShape < 5.5) q *= 1.08;
     vec3 tgt = own > 0.5 ? q : uShapeB + uShapeR * q.x + vec3(0.0, q.y, 0.0) + cross(uShapeR, vec3(0.0, 1.0, 0.0)) * q.z;
     p = own > 1.5 ? q : mix(p, tgt, f);
     col = mix(col, tc, f); bri = mix(1.0, tb, f); sz = mix(1.0, ts, f); wh = mix(1.0, tw, f);
@@ -611,6 +633,7 @@ void main(){
   p += (uFlick * (0.5 + 1.2 * aSeed.y) + rd * length(uFlick) * 0.7) * fm * (0.35 + 0.65 * aSeed.x);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
+  if (uShape > 5.5 && uForm2 > 0.5 && aRoute.w > 1.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); /* a bird, now the flock's */
   float px = 0.017 * sz * uSz * (0.6 + 0.8 * aSeed.y) * uScale / max(-mv.z, 0.05);
   gl_PointSize = clamp(px, 1.0, uPxCap * 1.5);
   vB = uGlow * bri * (0.55 + 0.45 * sin(uTime * 3.0 + aSeed.x * 50.0)) * min(1.0, px * px);
@@ -693,6 +716,114 @@ void main(){
   vCol = (vec3(0.3, 0.38, 0.7) * 0.10 + vec3(1.0, 0.75, 0.4) * prox * 0.9) * uDust * min(1.0, px * px) * exp(-d * 0.15);
   gl_PointSize = clamp(px, 1.0, uPxCap);
 }`;
+
+/* the way out is the journey's: through the light into space, where the Map lies below among nebula and stars
+   (the descent's sky, Projects/VanceSwarm/journey/descent) */
+const SPACE_VS = `
+varying vec2 vNdc;
+void main(){ vNdc = position.xy; gl_Position = vec4(position.xy, 0.9999, 1.0); }`;
+const SPACE_FS = `
+varying vec2 vNdc;
+uniform mat4 uProjInv; uniform mat3 uCamRot; uniform float uSpace, uTime;
+float hash1(float n){ return fract(sin(n) * 43758.5453); }
+float hash31(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float vnoise3(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  float n = dot(i, vec3(1.0, 57.0, 113.0));
+  return mix(mix(mix(hash1(n), hash1(n + 1.0), f.x), mix(hash1(n + 57.0), hash1(n + 58.0), f.x), f.y),
+             mix(mix(hash1(n + 113.0), hash1(n + 114.0), f.x), mix(hash1(n + 170.0), hash1(n + 171.0), f.x), f.y), f.z);
+}
+float fbm3(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < NEB_OCT; i++) { s += a * vnoise3(p); p = p * 2.07 + vec3(17.1, 3.7, 9.3); a *= 0.5; } return s; }
+vec3 stars(vec3 d, float scale, float keep){
+  vec3 p = d * scale, i = floor(p), f = fract(p);
+  float h = hash31(i);
+  if (h < keep) return vec3(0.0);
+  vec3 o = vec3(hash31(i + 1.3), hash31(i + 2.7), hash31(i + 5.1)) * 0.6 + 0.2;
+  float b = smoothstep(0.16, 0.0, length(f - o)) * (0.25 + 0.75 * pow((h - keep) / (1.0 - keep), 2.0));
+  return mix(vec3(0.72, 0.8, 1.0), vec3(1.0, 0.86, 0.66), hash31(i + 9.1)) * b;
+}
+void main(){
+  vec4 v = uProjInv * vec4(vNdc, 1.0, 1.0);
+  vec3 d = normalize(uCamRot * (v.xyz / v.w));
+  float n = fbm3(d * 1.6 + vec3(2.0, 7.0, 1.0) + uTime * 0.004);
+  float m = fbm3(d * 4.1 + n * 1.7 + vec3(5.0, 1.0, 3.0));
+  float core = pow(max(-d.y, 0.0), 2.0);
+  float dens = smoothstep(0.47, 0.9, n * 0.62 + m * 0.52);
+  vec3 neb = mix(vec3(0.006, 0.012, 0.055), vec3(0.045, 0.022, 0.12), smoothstep(0.42, 0.85, m));
+  neb = mix(neb, vec3(0.008, 0.07, 0.1), smoothstep(0.6, 0.84, n) * 0.65);
+  vec3 c = neb * dens * (0.3 + 1.4 * core) + vec3(0.95, 0.62, 0.26) * pow(m, 4.0) * 0.9 * smoothstep(0.52, 0.9, m) * dens * (0.25 + core);
+  c += stars(d, 190.0, 0.935) * (0.8 + 0.8 * dens) + stars(d, 80.0, 0.978) * 2.4 + stars(d, 30.0, 0.99) * 3.5 + vec3(0.0012, 0.0014, 0.004);
+  gl_FragColor = vec4(c * uSpace, 1.0);
+}`;
+/* streaks of light past the eye while it flies (the descent's plankton becoming stars) */
+const STREAK_VS = `
+attribute vec4 aSeed; attribute float aEnd;
+uniform vec3 uCam, uVel; uniform float uWarp, uTime;
+varying vec3 vCol;
+void main(){
+  vec3 box = vec3(16.0, 10.0, 16.0);
+  vec3 p = aSeed.xyz * box;
+  p = uCam + mod(p - uCam + box * 0.5, box) - box * 0.5;
+  p -= uVel * (0.03 + 0.05 * aSeed.w) * aEnd;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float d = length(p - uCam);
+  vCol = mix(vec3(1.0, 0.86, 0.6), vec3(0.7, 0.8, 1.0), aSeed.w) * uWarp * (1.0 - aEnd * 0.85) * smoothstep(0.5, 2.0, d) * exp(-d * 0.12) * 0.9;
+}`;
+const STREAK_FS = `
+varying vec3 vCol;
+void main(){ gl_FragColor = vec4(vCol, 1.0); }`;
+/* the flock at the way out (portal/flock.js): each bird in the flock's own frame, laid over the Map */
+const BIRD_VS = `
+attribute vec4 aP; attribute float aEye;
+uniform vec3 uO, uEx, uEy, uEz; uniform float uU, uScale, uPxCap, uOn, uBlink;
+varying vec3 vCol;
+void main(){
+  vec3 p = uO + (uEx * aP.x + uEy * aP.y + uEz * aP.z) * uU;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float landed = step(1.0, aP.w), fl = landed > 0.5 ? aP.w - 1.0 : aP.w;
+  float px = (0.011 + 0.003 * landed + 0.007 * aEye * landed) * uScale / max(-mv.z / uU, 0.05);
+  gl_PointSize = clamp(px, 1.0, uPxCap * 2.0);
+  vec3 c = vec3(1.0, 0.7, 0.32) * (0.5 + 1.4 * fl) * (landed > 0.5 ? 0.42 : 0.6);
+  c = mix(c, vec3(1.0, 0.9, 0.7) * 1.1 * uBlink, aEye * landed);
+  vCol = c * uOn * min(1.0, px * px);
+  if (uOn < 0.001) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+/* Archimedes, perched: a line drawing of an owl in light (feet at 0, height 1), and the order his motes land in
+   (talons first, then up the body; the ear tufts and the eyes last) */
+function owlShape(n, R) {
+  const X = new Float32Array(n), Y = new Float32Array(n), E = new Float32Array(n), RK = new Float32Array(n);
+  const smooth = (pts, it) => { for (let k = 0; k < it; k++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; } return pts; };
+  const along = (pts) => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return (u) => { const L = u * c[c.length - 1]; let i = 1; while (i < c.length - 1 && c[i] < L) i++; const k = (L - c[i - 1]) / Math.max(1e-6, c[i] - c[i - 1]); return [mix(pts[i - 1][0], pts[i][0], k), mix(pts[i - 1][1], pts[i][1], k)]; }; };
+  const side = [[0.1, 0.02], [0.22, 0.1], [0.3, 0.28], [0.31, 0.48], [0.27, 0.62], [0.24, 0.7], [0.27, 0.82], [0.25, 0.93], [0.22, 1.04]];
+  const silPts = smooth([...side.map(([x, y]) => [-x, y]), [-0.13, 0.95], [0, 0.93], [0.13, 0.95], ...side.slice().reverse()], 3);
+  const silA = along(silPts);
+  const wingL = along(smooth([[-0.24, 0.66], [-0.27, 0.42], [-0.22, 0.2], [-0.15, 0.07]], 3)), wingR = along(smooth([[0.24, 0.66], [0.27, 0.42], [0.22, 0.2], [0.15, 0.07]], 3));
+  for (let i = 0; i < n; i++) {
+    const r = R(), u = R(), v = R();
+    let x, y, eye = 0, rk;
+    if (r < 0.32) { [x, y] = silA(u); rk = y; if (y > 0.92 && Math.abs(x) > 0.15) rk = 1.0; }
+    else if (r < 0.44) { [x, y] = (u < 0.5 ? wingL : wingR)(v); rk = y * 0.9; }
+    else if (r < 0.56) { /* the breast: rows of small chevrons */
+      const row = Math.floor(v * 4), col = Math.floor(u * 3) - 1, t = (u * 3) % 1;
+      x = col * 0.09 + (t - 0.5) * 0.06; y = 0.2 + row * 0.1 - Math.abs(t - 0.5) * 0.05 - Math.abs(col) * 0.01; rk = y;
+    } else if (r < 0.7) { /* the face: a disc round each eye */
+      const s = u < 0.5 ? -1 : 1, a = v * 6.2831; x = s * 0.1 + Math.cos(a) * 0.105; y = 0.79 + Math.sin(a) * 0.1; rk = 0.85 + 0.1 * v;
+    } else if (r < 0.8) { /* the eyes: a ring and a catch of light */
+      const s = u < 0.5 ? -1 : 1, a = v * 6.2831, inner = R() < 0.18;
+      x = s * 0.1 + (inner ? 0.012 + Math.cos(a) * 0.008 : Math.cos(a) * 0.045); y = 0.79 + (inner ? 0.012 + Math.sin(a) * 0.008 : Math.sin(a) * 0.045); eye = 1; rk = 1.0;
+    } else if (r < 0.83) { x = (u - 0.5) * 0.04 * (1 - v); y = 0.73 - v * 0.06; rk = 0.8; } /* the beak */
+    else if (r < 0.87) { const s = u < 0.5 ? -1 : 1, k = Math.floor(v * 3); x = s * (0.05 + k * 0.025) + (R() - 0.5) * 0.008; y = 0.03 - R() * 0.05; rk = 0; } /* the talons */
+    else { /* a little light inside */
+      do { x = (R() - 0.5) * 0.56; y = R() * 0.98; } while (((x / 0.28) ** 2 + ((y - 0.42) / 0.42) ** 2 > 1) && ((x / 0.22) ** 2 + ((y - 0.8) / 0.18) ** 2 > 1));
+      rk = y * 0.95;
+    }
+    X[i] = x; Y[i] = y; E[i] = eye; RK[i] = Math.min(1, Math.max(0, rk + (R() - 0.5) * 0.06));
+  }
+  return { X, Y, E, RK };
+}
 
 /* ---------- the cave ---------- */
 export function createCave(THREE, o) {
@@ -801,7 +932,7 @@ export function createCave(THREE, o) {
     return { posts, c: W(V3, px + nx * m, py + ny * m, 0.02), r: new V3(dy, 0, -dx) };
   })();
   const dangerA = cordon.c.clone().setY(cordon.c.y + 0.9);
-  const torchB = W(V3, 428, 566, 0.02), flameP = W(V3, 428, 566, 2.15), emberP = W(V3, 428, 566, 0.2), torchP = flameP.clone();
+  const torchB = W(V3, 428, 566, 0.02), flameP = W(V3, 428, 566, 2.4), emberP = W(V3, 428, 566, 0.2), torchP = flameP.clone();
   addFx(emberP, 2, 0.22); addFx(flameP, 2, 1.05);
   const exitP = W(V3, 300, 812, 2.0);
   const fg = new THREE.BufferGeometry();
@@ -839,6 +970,8 @@ export function createCave(THREE, o) {
     const tl = Math.hypot(x2 - x1, y2 - y1) || 1, j = (R() + R() + R() - 1.5) * 0.35, w = W(V3, x, y, 0.1);
     ra[k * 4] = w.x - ((y2 - y1) / tl) * j; ra[k * 4 + 1] = w.y; ra[k * 4 + 2] = w.z + ((x2 - x1) / tl) * j; ra[k * 4 + 3] = sn;
   }
+  const NB = { high: 3072, mid: 2560, low: 2048, basic: 1536 }[tier.name]; /* the first NB motes are the flock's birds */
+  for (let k = 0; k < NB; k++) ra[k * 4 + 3] += 2;
   sg.setAttribute("aRoute", new THREE.BufferAttribute(ra, 4));
   /* chamber II's network: eight lights on the walls ahead of the eye, joined where they are nearest (a tree, and
      three more lines) */
@@ -898,6 +1031,33 @@ export function createCave(THREE, o) {
     uGlow: { value: 0.24 * Math.sqrt(14336 / mn) },
   };
   const swarmPts = put(new THREE.Points(sg, glow(SWARM_VS, SWARM_FS, swarmU)));
+
+  /* the way out's flock: a CPU murmuration (portal/flock.js) in a frame laid in front of the eye, over the Map */
+  const owl = owlShape(NB, R), bSeed = new Float32Array(NB * 4);
+  for (let k = 0; k < NB * 4; k++) bSeed[k] = R();
+  const flock = createFlock(NB, owl.RK, bSeed);
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NB * 3), 3));
+  const aP = new THREE.BufferAttribute(flock.pos, 4); aP.setUsage(THREE.DynamicDrawUsage);
+  bg.setAttribute("aP", aP);
+  bg.setAttribute("aEye", new THREE.BufferAttribute(owl.E, 1));
+  const birdU = { uO: { value: new V3() }, uEx: { value: new V3(1, 0, 0) }, uEy: { value: new V3(0, 1, 0) }, uEz: { value: new V3(0, 0, 1) }, uU: { value: 1 }, uScale, uPxCap, uOn: { value: 0 }, uBlink: { value: 1 } };
+  const birdMat = glow(BIRD_VS, DOT_FS, birdU); birdMat.depthTest = false;
+  const birdPts = put(new THREE.Points(bg, birdMat)); birdPts.renderOrder = 6; birdPts.visible = false;
+
+  /* streaks of light past the eye while it flies out */
+  const SN = 700, sd = new Float32Array(SN * 2 * 4), se = new Float32Array(SN * 2);
+  for (let k = 0; k < SN; k++) { const a = [R() - 0.5, R() - 0.5, R() - 0.5, R()]; for (let e = 0; e < 2; e++) { sd.set(a, (k * 2 + e) * 4); se[k * 2 + e] = e; } }
+  const stg = new THREE.BufferGeometry();
+  stg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(SN * 2 * 3), 3));
+  stg.setAttribute("aSeed", new THREE.BufferAttribute(sd, 4)); stg.setAttribute("aEnd", new THREE.BufferAttribute(se, 1));
+  const streakU = { uCam: { value: new V3() }, uVel: { value: new V3() }, uWarp: { value: 0 }, uTime };
+  const streaks = put(new THREE.LineSegments(stg, glow(STREAK_VS, STREAK_FS, streakU))); streaks.visible = false;
+
+  /* space, behind everything, once the eye is out */
+  const spaceU = { uProjInv: { value: new THREE.Matrix4() }, uCamRot: { value: new THREE.Matrix3() }, uSpace: { value: 0 }, uTime };
+  const spaceMat = new THREE.ShaderMaterial({ vertexShader: SPACE_VS, fragmentShader: SPACE_FS, uniforms: spaceU, depthTest: false, depthWrite: false, defines: { NEB_OCT: tier.levels >= 5 ? 5 : 3 } });
+  const spaceQ = put(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), spaceMat)); spaceQ.renderOrder = -10;
 
   /* ---------- light: the ride's chain ---------- */
   const post = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -959,11 +1119,17 @@ export function createCave(THREE, o) {
   }
   layout();
   try { renderer.compile(scene, cam); } catch (e) {} /* every program now, not mid-walk */
+  spaceQ.visible = false;
 
   /* ---------- the walk: travel, dwell, travel ... and the rise at the way out ---------- */
   const S_START = GATE_S; /* the swarm waits at the gate, the eye a little behind it inside the mouth */
   const INTRO = 5.4; /* the way in: the Map from above, then the dive into the mouth; then the gate waits for Begin */
-  const st = { mode: "intro", i: 0, t: 0, from: S_START, to: STOP_S[0], dur: 3.4, paused: false, finale: 0, outT: -1 };
+  const st = { mode: "intro", i: 0, t: 0, from: S_START, to: STOP_S[0], dur: 3.4, paused: false, finale: 0, outT: -1, flash: 0 };
+  const SNAP = 3.3; /* the way out: the moment the light fills the screen, and the eye is out in space */
+  const FLOCK_AT = 7.0, OWL_AFTER = 13; /* the birds lift off; left alone this long, they become Archimedes on the button */
+  const fk = { on: false, t: 0, tR: Infinity, perched: false, L: [0, 0, 0], LV: [0, 0, 0], moved: -1e9, perch: null, oh: 0.5, D: 3.5, S: 1, th: 0.6, asp: 1 };
+  let wasSpace = false, leaveT = -1e9;
+  const prevCam = new V3();
   const feel = [0, 0, 0, 0, 0];
   const lit = { glint: 0, danger: 0, torch: 0 };
   let headS = S_START, camS = S_START - LAG, prevHead = null;
@@ -974,7 +1140,7 @@ export function createCave(THREE, o) {
   const flick = new V3(), flickV = new V3();
   const feelerW = (k) => FEELERS[k].reduce((acc, v, j) => { if (j % 2 === 0) acc.push(W(V3, v, FEELERS[k][j + 1], 1.25)); return acc; }, []);
   const FW = FEELERS.map((_, k) => feelerW(k));
-  const focus = [FW[0][3], net.mid, lights.c.clone().setY(lights.c.y + 1.45), cordon.c.clone().setY(cordon.c.y + 0.7), W(V3, 428, 566, 1.9), exitP];
+  const focus = [FW[0][3], net.mid, lights.c.clone().setY(lights.c.y + 1.45), cordon.c.clone().setY(cordon.c.y + 0.7), W(V3, 428, 566, 2.1), exitP];
   camS = S_START - GATE_LAG;
   camPos.copy(headAt(camS)).setY(headAt(camS).y + (EYE - HEAD_H));
   look.copy(headAt(headS));
@@ -1040,7 +1206,7 @@ export function createCave(THREE, o) {
       else if (i === 2) { want = 3; wantF = sm(0.6, 2.2, dwell) * keep; want2 = sm(3.0, 4.4, dwell); }
       else if (i === 3) { want = 4; wantF = sm(0.6, 2.4, dwell) * keep; }
       else if (i === 4) { want = 5; wantF = sm(0.5, 2.5, dwell) * keep; }
-      else if (i === 5) { want = 6; wantF = sm(1.8, 5.2, dwell); want2 = sm(6.0, 9.0, dwell); }
+      else if (i === 5) { want = 6; wantF = sm(SNAP + 0.3, SNAP + 3.3, dwell); want2 = dwell >= FLOCK_AT ? 1 : 0; }
     }
     if (want !== shape.id) {
       if (shape.f < 0.002) { shape.id = want; shape.f = 0; shape.f2 = 0; }
@@ -1059,7 +1225,7 @@ export function createCave(THREE, o) {
     const arrC = headAt(STOP_S[i]);
     floorU.uArr.value.set(arrC.x, dwell >= 0 ? sm(0, 0.25, dwell) * (1 - sm(0.8, 2.4, dwell)) * 0.55 : 0, arrC.z, dwell >= 0 ? 1 - Math.pow(1 - clamp(dwell / 2.4, 0, 1), 2.2) : 0);
     const here = (k) => (st.i === k && st.mode === "dwell" ? 1 : 0.45);
-    const exitA = i === 5 ? (dwell >= 0 ? sm(0, 2.5, dwell) * (1 - 0.55 * sm(3, 8, dwell)) : 0.3) : 0;
+    const exitA = i === 5 ? (dwell >= 0 ? sm(0, 2.5, dwell) * (1 + 1.4 * sm(1.4, SNAP, dwell)) * (dwell >= SNAP ? 0.3 : 1) : 0.3) : 0;
     const flare = i === 4 && dwell >= 0 ? 1 + 1.6 * sm(IGNITE - 0.2, IGNITE + 0.2, dwell) * Math.exp(-Math.max(dwell - IGNITE - 0.2, 0) * 2.0) : 1;
     const blaze = 0.45 + 0.55 * form; /* the torch burns brightest while the swarm is it; after, a smaller flame stays */
     rockU.uFx.value.set(rr[0], rr[1], lit.torch * 1.05 * flare * blaze, exitA * 1.4);
@@ -1098,34 +1264,48 @@ export function createCave(THREE, o) {
     ptr.x = mix(ptr.x, ptr.tx, 1 - Math.exp(-dt * 3)); ptr.y = mix(ptr.y, ptr.ty, 1 - Math.exp(-dt * 3));
     ptr.on = mix(ptr.on, ptr.onT, 1 - Math.exp(-dt * 2));
 
-    /* the way out: after the daylight, the eye rises through the rock until the whole cave lies below */
+    /* the way out, as the journey travels: the eye flies into the daylight until the light fills the screen; when it
+       clears, the eye is falling through space toward the whole cave, which lies below as the Map. The rock is cut away
+       only under the flash, so no wall is ever seen cut */
     const out = i === 5 && dwell >= 0;
+    const space = out && dwell >= SNAP;
     const intro = st.mode === "intro" ? 1 - sm(0.9, INTRO - 0.3, st.t) : 0;
-    const rise = out ? sm(2.6, 8.0, dwell) : intro;
-    st.finale = out ? rise : 0; st.outT = out ? dwell : -1;
-    let up = new V3(0, 1, 0);
+    if (out && !space) {
+      const fi = ease(sm(1.0, SNAP, dwell));
+      cp.lerp(exitP, 0.88 * fi);
+      lookT.lerp(exitP.clone().add(exitP.clone().sub(cp).setY(0).normalize().multiplyScalar(6)), fi);
+    }
+    const rise = space ? 1 : intro;
+    st.finale = space ? sm(SNAP, 8.5, dwell) : 0; st.outT = out ? dwell : -1;
+    let up = new V3(0, 1, 0), over = null, overLook = null;
     if (rise > 0) {
       const [bx0, bx1, by0, by1] = F.bounds;
       const cx = (((bx0 + bx1) / 2) - 300) * K, cz = ((by0 + by1) / 2) * K, spanZ = (by1 - by0) * K, spanX = (bx1 - bx0) * K;
       const th = Math.tan((cam.fov * Math.PI) / 360), asp = Wd / Ht, wide = asp > 1.15;
       const h = Math.max(spanZ / 2 / th, spanX / 2 / (th * asp) * (wide && out ? 1.9 : 1)) * 1.08;
       const shift = wide && out ? th * asp * h * 0.42 : 0;
-      const over = new V3(cx + shift, base((by0 + by1) / 2) + h, cz + 0.001);
-      const overLook = new V3(cx + shift, base((by0 + by1) / 2), cz);
+      over = new V3(cx + shift, base((by0 + by1) / 2) + h, cz + 0.001);
+      overLook = new V3(cx + shift, base((by0 + by1) / 2), cz);
       const e = ease(rise);
-      cp.lerp(over, e); lookT.lerp(overLook, e);
-      up.set(0, 1, 0).lerp(new V3(0, 0, -1), sm(0.15, 0.7, rise)).normalize();
-      const lit2 = out ? sm(0.2, 0.9, rise) : sm(0.04, 0.4, rise); /* on the way in the Map stays lit until the eye is nearly down */
+      if (space) { /* falling from high above, slowing as it comes */
+        const dd = ease(sm(SNAP, 8.4, dwell));
+        cp.copy(over).setY(over.y + h * 1.7 * (1 - dd)); lookT.copy(overLook);
+        up.set(0, 0, -1);
+      } else {
+        cp.lerp(over, e); lookT.lerp(overLook, e);
+        up.set(0, 1, 0).lerp(new V3(0, 0, -1), sm(0.15, 0.7, rise)).normalize();
+      }
+      const lit2 = space ? 1 : sm(0.04, 0.4, rise); /* on the way in the Map stays lit until the eye is nearly down */
       rockU.uSeeAll.value = lit2;
-      floorU.uRim.value = out ? 1 : 0.35;
-      if (out) floorU.uRoofCut.value = mix(14, 0.1, sm(0.05, 0.6, rise));
+      floorU.uRim.value = space ? 1 : 0.35;
+      if (space) floorU.uRoofCut.value = 0.1;
       else { /* the way in: only rock below the eye is drawn, so the walls rise around it; the roof closes once it is inside */
         const camH = camPos.y + camPos.z * DROP;
         floorU.uRoofCut.value = camH < 2.3 ? 99 : Math.max(0.1, 2.7 - 0.13 * (camH - 2.3));
       }
-      const g = out ? e : lit2;
+      const g = space ? 1 : lit2;
       floorU.uMemCol.value.setRGB(mix(0.2, 0.95, g), mix(0.3, 0.7, g), mix(0.95, 0.34, g));
-      uFog.value = mix(0.13, 0.004, out ? e : sm(0.05, 0.5, rise));
+      uFog.value = mix(0.13, 0.004, space ? 1 : sm(0.05, 0.5, rise));
       rockU.uSize.value = mix(1, 2.6, e);
       rockU.uMem.value = mix(1, 1.6, e);
       trailU.uTrail.value = mix(1, 2.2, e); trailU.uTSize.value = mix(1, 7, e); swarmU.uSz.value = mix(1, 5, e);
@@ -1133,8 +1313,16 @@ export function createCave(THREE, o) {
     } else {
       rockU.uSeeAll.value = 0; uFog.value = 0.13; floorU.uRoofCut.value = 99; floorU.uMemCol.value.setRGB(0.2, 0.3, 0.95); rockU.uSize.value = 1; rockU.uMem.value = 1; trailU.uTrail.value = 1; trailU.uTSize.value = 1; dustU.uDust.value = 1; swarmU.uSz.value = 1;
     }
+    /* the flash: into the light on the way out; and a short one to cover the cut back into the rock when the walk
+       leaves space for a chamber */
+    const snapIn = space && !wasSpace, snapBack = !space && wasSpace;
+    if (snapBack) leaveT = T;
+    wasSpace = space;
+    st.flash = Math.max(out ? sm(2.2, SNAP, dwell) * (1 - sm(SNAP, SNAP + 1.5, dwell)) : 0, Math.exp(-(T - leaveT) * 3.2));
+    spaceU.uSpace.value = space ? 1 : 0; spaceQ.visible = space;
+    if (snapIn || snapBack) { camPos.copy(cp); look.copy(lookT); }
     if (st.mode === "intro" && !introSet) { camPos.copy(cp); look.copy(lookT); introSet = true; }
-    camPos.lerp(cp, 1 - Math.exp(-dt * (rise > 0 ? 8 : 5)));
+    camPos.lerp(cp, 1 - Math.exp(-dt * (rise > 0 ? 8 : out ? 3.5 : 5)));
     look.lerp(lookT, 1 - Math.exp(-dt * (rise > 0.02 ? 9 : 3.2)));
     cam.position.copy(camPos);
     cam.up.copy(up);
@@ -1146,6 +1334,14 @@ export function createCave(THREE, o) {
     dustU.uCam.value.copy(camPos);
     cam.updateMatrixWorld();
     floorU.uLampDir.value.set(ptr.x, ptr.y, 0.5).unproject(cam).sub(cam.position).normalize();
+
+    /* streaks while the eye flies, and space's sky turned with the eye */
+    const warp = out ? sm(1.4, 2.4, dwell) * (1 - sm(2.9, SNAP, dwell)) + sm(SNAP, SNAP + 0.4, dwell) * (1 - sm(5.4, 7.2, dwell)) : 0;
+    if (!snapIn && !snapBack && dt > 0) streakU.uVel.value.lerp(camPos.clone().sub(prevCam).multiplyScalar(1 / Math.max(dt, 1 / 120)).clampLength(0, 40), 1 - Math.exp(-dt * 10));
+    prevCam.copy(camPos);
+    streakU.uCam.value.copy(camPos); streakU.uWarp.value = warp; streaks.visible = warp > 0.002;
+    if (space) { spaceU.uProjInv.value.copy(cam.projectionMatrixInverse); spaceU.uCamRot.value.setFromMatrix4(cam.matrixWorld); }
+    flockStep(dt, out ? dwell : -1, fwd, right, upv);
 
     /* the lantern: the pointer's place on screen; the swarm leans toward where it points */
     rockU.uLamp.value = ptr.on * 0.9 * k;
@@ -1161,6 +1357,74 @@ export function createCave(THREE, o) {
     flickR.copy(right); flickU.copy(upv);
   }
   const flickR = new V3(1, 0, 0), flickU = new V3(0, 1, 0);
+
+  /* the flock at the way out: it lifts off the route, follows the pointer (and circles it), wanders over the Map when
+     left alone, and after OWL_AFTER seconds alone pours onto the page's button as Archimedes, perched. Any move of the
+     pointer and he bursts back into a flock */
+  const fh = [0, 0, 0], mc = new V3();
+  const owlHome = (i, out) => { out[0] = fk.px + owl.X[i] * fk.oh; out[1] = fk.py + owl.Y[i] * fk.oh; out[2] = 0; };
+  const curHome = (i, out) => { out[0] = flock.pos[i * 4]; out[1] = flock.pos[i * 4 + 1]; out[2] = flock.pos[i * 4 + 2]; };
+  function flockStep(dt, dwell, fwd, right, upv) {
+    if (dwell < FLOCK_AT) {
+      if (fk.on) { fk.on = false; fk.perched = false; fk.tR = Infinity; birdPts.visible = false; birdU.uOn.value = 0; }
+      return;
+    }
+    const D = fk.D, U = Math.max(camPos.distanceTo(look), 1) * 0.5 / D;
+    birdU.uU.value = U; birdU.uEx.value.copy(right); birdU.uEy.value.copy(upv); birdU.uEz.value.copy(fwd).negate();
+    birdU.uO.value.copy(camPos).addScaledVector(fwd, D * U);
+    fk.th = Math.tan((cam.fov * Math.PI) / 360); fk.asp = Wd / Ht;
+    const hx = fk.th * fk.asp * D, hy = fk.th * D, narrow = fk.asp < 0.8;
+    fk.S = narrow ? 0.7 : 1.2;
+    const toF = (x, y, z, out) => {
+      const vx = x - birdU.uO.value.x, vy = y - birdU.uO.value.y, vz = z - birdU.uO.value.z;
+      out[0] = (vx * right.x + vy * right.y + vz * right.z) / U; out[1] = (vx * upv.x + vy * upv.y + vz * upv.z) / U; out[2] = -(vx * fwd.x + vy * fwd.y + vz * fwd.z) / U;
+    };
+    if (!fk.on) { /* the burst: every bird from its place on the route */
+      fk.on = true; fk.t = 0; fk.tR = Infinity; fk.perched = false; fk.t0 = T; birdPts.visible = true;
+      let cx = 0, cy = 0;
+      for (let i = 0; i < NB; i++) { toF(ra[i * 4], ra[i * 4 + 1], ra[i * 4 + 2], fh); cx += fh[0]; cy += fh[1]; }
+      fk.L[0] = cx / NB; fk.L[1] = cy / NB; fk.L[2] = 0;
+      flock.burst((i, out) => toF(ra[i * 4], ra[i * 4 + 1], ra[i * 4 + 2], out), [cx / NB, cy / NB - 0.4, 0]);
+    }
+    if (dt <= 0) return;
+    fk.t += dt;
+    const homing = fk.tR < 1e9;
+    if (fk.perch) { /* the button's top edge, and the owl's size from the screen */
+      const r = fk.perch;
+      fk.oh = Math.min(0.3 * hy, 0.5 * hx);
+      fk.px = ((r.x0 + r.x1) / 2) * hx; fk.py = r.y1 * hy - 0.07 * fk.oh;
+    }
+    const live = ptr.onT > 0 && T - fk.moved < 2.5;
+    let tx, ty;
+    if (homing) { tx = fk.px; ty = fk.py + fk.oh * 0.5; }
+    else if (live) { tx = ptr.tx * hx; ty = ptr.ty * hy; }
+    else {
+      mc.copy(swarmU.uMapC.value).project(cam);
+      tx = clamp(mc.x, -0.8, 0.8) * hx + Math.sin(T * 0.21) * hx * (narrow ? 0.45 : 0.22) + Math.sin(T * 0.53 + 2) * hx * 0.06;
+      ty = clamp(mc.y, -0.6, 0.8) * hy + Math.sin(T * 0.29 + 1.3) * hy * 0.3;
+    }
+    const k = 1 - Math.exp(-dt * (live ? 3 : homing ? 2 : 1.1)), ox = fk.L[0], oy = fk.L[1];
+    fk.L[0] += (tx - fk.L[0]) * k; fk.L[1] += (ty - fk.L[1]) * k;
+    fk.LV[0] = clamp((fk.L[0] - ox) / dt, -3, 3); fk.LV[1] = clamp((fk.L[1] - oy) / dt, -3, 3); fk.LV[2] = 0;
+    /* left alone long enough, the flock becomes the owl */
+    if (!homing && fk.perch && T - Math.max(fk.t0, fk.moved) > OWL_AFTER) { fk.tR = fk.t; fk.dist = 0; }
+    flock.step(dt, fk.t, { lure: fk.L, lureV: fk.LV, tR: fk.tR, home: owlHome, floor: -hy * 1.1, avoid: live && !homing ? [[ptr.tx * hx, ptr.ty * hy, 0.24 * fk.S]] : [], D, size: fk.S });
+    aP.needsUpdate = true;
+    if (homing && !fk.perched && flock.done()) { fk.perched = true; if (o.onStage) o.onStage(5, "perch"); }
+    birdU.uOn.value = sm(0, 0.5, fk.t);
+    birdU.uBlink.value = fk.perched ? 1 - 0.85 * sm(0.0, 0.05, (T % 4.3) - 3.9) * (1 - sm(0.1, 0.2, (T % 4.3) - 3.9)) : 1;
+  }
+  /* the pointer moved: the flock follows it; Archimedes, landing or perched, bursts back into a flock */
+  function stir(dx, dy) {
+    fk.moved = T;
+    if (!fk.on || fk.tR >= 1e9) return;
+    fk.dist = (fk.dist || 0) + Math.hypot(dx, dy);
+    if (fk.dist < 0.04) return;
+    const was = fk.perched;
+    if (flock.landed() > 0) flock.burst(curHome, [fk.px, fk.py + fk.oh * 0.5, 0]);
+    fk.tR = Infinity; fk.perched = false;
+    if (o.onStage) o.onStage(5, was ? "fly" : "flit");
+  }
 
   /* ---------- frame-rate guard: one way, down only (sharpness, then bloom) ---------- */
   let acc = 0, frames = 0, slow = 0;
@@ -1204,20 +1468,26 @@ export function createCave(THREE, o) {
       if (st.i < STOPS - 1) travelTo(st.i + 1);
     },
     prev() { if (st.i > 0 && (st.mode === "dwell" || headS > STOP_S[st.i - 1])) travelTo(st.mode === "dwell" ? st.i - 1 : st.i - 1); },
-    go(j) { if (st.mode === "intro") this.begin(j); else travelTo(j); },
+    go(j) { if (st.mode === "intro") this.begin(j); else if (!(st.mode === "dwell" && j === st.i)) travelTo(j); },
     /* the gate opens and the walk begins (Begin, or a numeral, while the gate waits) */
     begin(j) { if (st.mode !== "intro") return; gate.shown = true; gate.t0 = T; travelTo(j || 0); },
     /* for stills: put the walk in chamber j, t seconds in, with everything before it already seen */
     jump(j, t) {
       for (let k = 0; k < j; k++) { if (k < 5) feel[k] = 1.15; }
       if (j > 2) lit.glint = 1; if (j > 3) lit.danger = 1; if (j > 4) lit.torch = 1;
-      gate.shown = gate.done = true; gate.t0 = 0; shape.id = 0; shape.f = shape.f2 = 0;
+      gate.shown = gate.done = true; gate.t0 = 0; shape.id = 0; shape.f = shape.f2 = 0; wasSpace = false; leaveT = -1e9;
       st.i = j; headS = STOP_S[j]; camS = headS - LAG; arrive(); st.t = 0;
       const steps = Math.round((t || 0) * 30);
       const h = headAt(camS); camPos.copy(h).setY(h.y + EYE - HEAD_H); look.copy(headAt(headS));
       for (let n = 0; n < Math.max(steps, 20); n++) update(n < steps ? 1 / 30 : 0);
     },
-    pointer(x, y, on) { ptr.tx = clamp(x, -1, 1); ptr.ty = clamp(y, -1, 1); ptr.onT = on ? 1 : 0; },
+    pointer(x, y, on) {
+      const nx = clamp(x, -1, 1), ny = clamp(y, -1, 1);
+      if (on) stir(nx - ptr.tx, ny - ptr.ty);
+      ptr.tx = nx; ptr.ty = ny; ptr.onT = on ? 1 : 0;
+    },
+    /* the page's button at the way out, where Archimedes lands (its rectangle on the screen, -1..1, y up) */
+    perch(r) { fk.perch = r; },
     /* a quick flick of the pointer (screen units a second): part of the swarm is thrown that way, then regathers */
     flick(vx, vy) {
       const v = new V3().addScaledVector(flickR, vx).addScaledVector(flickU, vy);
@@ -1228,8 +1498,8 @@ export function createCave(THREE, o) {
     },
     pause(p) { st.paused = !!p; },
     resize(w, h) { Wd = w; Ht = h; dpr = Math.min(dpr, Math.max(0.6, budget())); dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6; layout(); },
-    state() { return { gate: st.mode === "intro" && gate.shown, mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, outT: st.outT, paused: st.paused }; },
-    layers: { floor: () => floorMesh, roof: () => roofMesh, rock: () => rockPts, trail: () => trailPts, fx: () => fxPts, dust: () => dustPts, swarm: () => swarmPts, bloom: (b) => { bloomOn = b; } },
+    state() { return { gate: st.mode === "intro" && gate.shown, mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, outT: st.outT, flash: st.flash, perched: fk.perched, paused: st.paused }; },
+    layers: { floor: () => floorMesh, roof: () => roofMesh, rock: () => rockPts, trail: () => trailPts, fx: () => fxPts, dust: () => dustPts, swarm: () => swarmPts, birds: () => birdPts, bloom: (b) => { bloomOn = b; } },
     info() { return { tier: tier.name, dpr, bloom: bloomOn, rock: rock.n, motes: mn, buildMs: Math.round(tBuild), glints: rock.glints.length }; },
     dispose() {
       running = false; if (raf) cancelAnimationFrame(raf);

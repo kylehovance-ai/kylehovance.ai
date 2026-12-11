@@ -59,6 +59,7 @@ export async function open(o = {}) {
   root.innerHTML = `
 <canvas class="cave-canvas" aria-hidden="true"></canvas>
 <div class="cave-veil" aria-hidden="true"></div>
+<div class="cave-flash" aria-hidden="true"></div>
 <button type="button" class="cave-close" aria-label="Close and go back to the page"><span aria-hidden="true">×</span></button>
 <button type="button" class="cave-sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="spk" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="wave" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="mute" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button>
 <div class="cave-gate" hidden>
@@ -76,6 +77,7 @@ export async function open(o = {}) {
   const $ = (s) => root.querySelector(s);
   const canvas = $(".cave-canvas"), card = $(".cave-card"), num = $(".cave-num"), h2 = $("#cave-h"), line = $(".cave-line");
   const rail = Array.from(root.querySelectorAll(".cave-rail button")), endEl = $(".cave-end");
+  const flashEl = $(".cave-flash"), endBtn = endEl.querySelector(".btn"), calm = !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const gateEl = $(".cave-gate"), beginBtn = $(".cave-begin"), gateSnd = $(".gate-snd"), gateSndIs = $(".gate-snd-is"), gateSndBtn = $(".gate-snd-btn");
   const prevFocus = d.activeElement;
   /* the way in: the drawing lifts off the page and grows to where the cave's Map will be, then gives way to it */
@@ -121,6 +123,11 @@ export async function open(o = {}) {
     rail.forEach((b, k) => { b.classList.toggle("is-here", k === i); b.classList.toggle("is-past", k < i); if (k === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
   }
   function onStage(i, kind) {
+    if (kind === "perch" || kind === "fly" || kind === "flit") { /* Archimedes on the button, or away again */
+      root.classList.toggle("is-perched", kind === "perch");
+      if (snd) snd.owl(kind);
+      return;
+    }
     if (snd) snd.stage(i, kind);
     if (kind === "gate") { if (!begun) showGate(); return; }
     if (kind === "dwell") showStage(i);
@@ -132,11 +139,21 @@ export async function open(o = {}) {
     if (!cave) return;
     const s = cave.state();
     rail.forEach((b, k) => b.style.setProperty("--p", k === s.i && s.mode === "dwell" ? s.p.toFixed(3) : k < s.i ? "1" : "0"));
+    flashEl.style.opacity = s.flash > 0.003 ? (s.flash * (calm ? 0.5 : 1)).toFixed(3) : "0"; /* gentler with reduced motion */
     if (s.outT > 8.6 && !finaleShown) {
       finaleShown = true;
       endEl.hidden = false;
       root.classList.add("is-out");
       requestAnimationFrame(() => endEl.classList.add("is-in"));
+    } else if (s.outT < 0 && finaleShown) { /* back into the cave: the button goes until the way out again */
+      finaleShown = false;
+      endEl.classList.remove("is-in"); root.classList.remove("is-out", "is-perched");
+      cave.perch(null);
+      setTimeout(() => { if (!finaleShown) endEl.hidden = true; }, 900);
+    }
+    if (finaleShown && endBtn) { /* where Archimedes would land: the button's top edge, on the canvas's terms */
+      const r = root.getBoundingClientRect(), b = endBtn.getBoundingClientRect();
+      if (b.width > 0) cave.perch({ x0: ((b.left - r.left) / r.width) * 2 - 1, x1: ((b.right - r.left) / r.width) * 2 - 1, y0: 1 - ((b.bottom - r.top) / r.height) * 2, y1: 1 - ((b.top - r.top) / r.height) * 2 });
     }
   }
 
@@ -246,10 +263,11 @@ export async function open(o = {}) {
     } else { vx = 0; vy = 0; }
     px = x; py = y; pT = t;
   };
-  canvas.addEventListener("pointermove", (ev) => pt(ev, ev.pointerType === "mouse" || ev.buttons > 0));
-  canvas.addEventListener("pointerdown", (ev) => pt(ev, true));
-  canvas.addEventListener("pointerleave", (ev) => pt(ev, false));
-  canvas.addEventListener("pointerup", (ev) => { if (ev.pointerType !== "mouse") pt(ev, false); });
+  /* on the whole dialog, so the flock still follows the pointer over the words and the button */
+  root.addEventListener("pointermove", (ev) => pt(ev, ev.pointerType === "mouse" || ev.buttons > 0));
+  root.addEventListener("pointerdown", (ev) => pt(ev, true));
+  root.addEventListener("pointerleave", (ev) => pt(ev, false));
+  root.addEventListener("pointerup", (ev) => { if (ev.pointerType !== "mouse") pt(ev, false); });
   /* the way out: the page's own Map button, which opens Talk to Kyle about the Map */
   endEl.addEventListener("click", (ev) => {
     const a = ev.target.closest && ev.target.closest("a[data-portal]");
