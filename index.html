@@ -511,6 +511,10 @@
                     radial-gradient(50% 8px at 50% calc(100% - var(--sy) - 0.5px), rgb(255 244 214 / 0.95), rgb(243 201 122 / 0.3) 45%, transparent);
       }
       .frame.is-live:hover .frame-glint { opacity: 0.85; }
+      /* the step-down (see the portrait script): on a slow machine these go, in this order */
+      .frame.shed-motes .frame-motes, .frame.shed-ripple .frame-ripple, .frame.shed-glint .frame-glint, .frame.shed-glow .frame-trace i + i, .frame.shed-trace .frame-trace { display: none; }
+      .frame.shed-glow .frame-trace { filter: none; }
+      .frame.shed-trace::before, .frame.shed-trace .frame-orn { animation: none; }
       @keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.15); } }
       .portrait-cap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(1.75rem, 5vw, 4rem); align-items: start; margin-top: clamp(1.5rem, 3vw, 2.25rem); }
       .portrait-cap p { margin: 0; color: var(--cream-dim); }
@@ -2803,7 +2807,19 @@
         var s = d.querySelector("summary"), panel = d.querySelector(".why-panel"), x = d.querySelector(".why-x");
         d.classList.add("js"); x.hidden = false;
         function shut() { if (d.open) { d.open = false; s.focus(); } }
-        d.addEventListener("toggle", function () { if (d.open) panel.focus({ preventScroll: true }); });
+        /* Opened low in the window, a tall panel would hang off the bottom edge, so the page scrolls just enough to show
+           all of it, but never pushes its top under the header (on phones it is a sheet, already in view). */
+        d.addEventListener("toggle", function () {
+          if (!d.open) return;
+          panel.focus({ preventScroll: true });
+          requestAnimationFrame(function () {
+            if (getComputedStyle(panel).position !== "absolute") return;
+            var r = panel.getBoundingClientRect(), head = document.querySelector(".site-head");
+            var top = (head ? head.getBoundingClientRect().bottom : 0) + 12;
+            var by = Math.min(r.bottom + 16 - window.innerHeight, r.top - top);
+            if (by > 0) window.scrollBy({ top: by, behavior: "auto" });
+          });
+        });
         d.addEventListener("keydown", function (e) { if (e.key === "Escape" && d.open) { e.preventDefault(); shut(); } });
         x.addEventListener("click", shut);
         document.addEventListener("click", function (e) { if (d.open && (e.target === d || !d.contains(e.target))) shut(); });
@@ -2873,17 +2889,54 @@
           if (on === seen) return;
           seen = on;
           frame.classList.toggle("is-live", on);
+          if (on) watch();
           if (on && touch) setTimeout(() => idle(() => ripple().then((g) => g && g.drop(0, 0, 0.9, ...(frame.dataset.spark || ".5,.5").split(",").map(Number)))), 700);
         }, { rootMargin: "60px 0px" }).observe(frame);
         frame.addEventListener("pointermove", (ev) => {
           if (ev.pointerType !== "mouse" || (ev.movementX === 0 && ev.movementY === 0)) return;
           const r = frame.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
           layer.style.translate = (-(x / r.width * 2 - 1) * 0.8).toFixed(2) + "% " + (-(y / r.height * 2 - 1) * 0.6).toFixed(2) + "%";
-          glint.style.transform = "translateX(" + Math.round(x) + "px)";
-          motes(x, y, r.width, r.height);
+          if (lite < 3) glint.style.transform = "translateX(" + Math.round(x) + "px)";
+          if (lite < 2) motes(x, y, r.width, r.height);
+          if (lite >= 6) return;
           if (made) made.then((g) => g && g.move(ev.clientX, ev.clientY)); else if (!warm) warm = idle(ripple);
         }, { passive: true });
-        frame.addEventListener("pointerleave", () => { layer.style.translate = ""; });
+        frame.addEventListener("pointerenter", (ev) => { if (ev.pointerType === "mouse") { over = true; watch(); } });
+        frame.addEventListener("pointerleave", () => { over = false; layer.style.translate = ""; });
+        document.addEventListener("visibilitychange", watch);
+
+        /* The step-down. A slow machine (an older laptop's integrated graphics, say) can't keep up with all of this, so
+           while the portrait is on screen we watch the frame times, and if the middle frame of a second runs slower than
+           about 38 a second, the costliest touches go, one at a time and in this order: the ripple drops to half
+           resolution, then the motes go, then the glint, then the hover filament and the seams' glow, then the
+           filament itself, then the ripple. A very slow second sheds two at once. Nothing comes back until
+           the page is reloaded. A machine that keeps up never changes: the watch stops after two smooth seconds under
+           the pointer (two on screen, on touch screens). */
+        const SHED = ["", "", "shed-motes", "shed-glint", "shed-glow", "shed-trace", "shed-ripple"], TOP = SHED.length - 1;
+        let lite = 0, over = false, watching = 0, okOver = 0, okIdle = 0;
+        const shed = (n) => {
+          for (n = Math.min(n, TOP); lite < n; ) { lite++; if (SHED[lite]) frame.classList.add(SHED[lite]); }
+          frame.dataset.lite = lite;
+        };
+        function watch() {
+          if (watching || lite >= TOP || okOver >= 2 || (touch && okIdle >= 2) || !seen || document.hidden) return;
+          let t0 = 0, last = 0, d = [];
+          const step = (now) => {
+            if (!seen || document.hidden) { watching = 0; return; }
+            if (last) d.push(now - last);
+            last = now; t0 = t0 || now;
+            if (now - t0 >= 800 && d.length >= 4) {
+              d.sort((a, b) => a - b);
+              const m = d[d.length >> 1];
+              if (m > 26) { shed(lite + (m > 60 ? 2 : 1)); okOver = okIdle = 0; }
+              else if (over) okOver++; else okIdle++;
+              d = []; t0 = now;
+              if (lite >= TOP || okOver >= 2 || (okIdle >= (touch ? 2 : 8) && !over)) { watching = 0; return; }
+            }
+            watching = requestAnimationFrame(step);
+          };
+          watching = requestAnimationFrame(step);
+        }
 
         /* motes: a short trail of soft gold motes behind the pointer (36 at most, each gone in about a second), on a
            small canvas made on the first move, drawn only while some are alive */
@@ -2954,7 +3007,7 @@
             /* rings are measured in the picture's height, so they stay round on its wide shape */
             const frameOf = () => {
               const lw = layer.offsetWidth, lh = layer.offsetHeight || 1;
-              const w = Math.min(2400, Math.round(lw * Math.min(devicePixelRatio || 1, 2))), h = Math.round(w * lh / lw);
+              const w = Math.min(2400, Math.round(lw * Math.min(devicePixelRatio || 1, 2) * (lite ? 0.5 : 1))), h = Math.round(w * lh / lw);
               if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
               g.viewport(0, 0, w, h); g.uniform1f(uR, lw / lh);
             };
@@ -2964,7 +3017,7 @@
                 const age = born[i] == null ? 9 : (now - born[i]) / 1000;
                 D[i * 4 + 2] = age; if (age < 5.2) live = true;
               }
-              if (!live || !seen || document.querySelector(".portal")) { run = 0; cv.classList.remove("on"); return; }
+              if (!live || !seen || lite >= TOP || document.querySelector(".portal")) { run = 0; cv.classList.remove("on"); return; }
               frameOf();
               g.uniform4fv(uD, D); g.uniform1f(uA, 1);
               g.drawArrays(g.TRIANGLES, 0, 3);
