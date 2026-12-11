@@ -2649,9 +2649,12 @@
           return;
         }
 
-        var onScreen = true, running = false, last = 0, held = null;
+        var onScreen = true, running = false, last = 0, held = null, drawn = 0, stir = 0;
         function frame(now) {
           if (!running) return;
+          /* left alone, it draws about 30 times a second (a slow turn needs no more); a moving pointer or a drag gets every frame */
+          if (!held && now - stir > 700 && now - drawn < 31) { requestAnimationFrame(frame); return; }
+          drawn = now;
           var dt = Math.min(0.05, (now - last) / 1000); last = now;
           if (!held) vel += (IDLE - vel) * (1 - Math.exp(-dt * 1.4));
           spin += vel * dt;
@@ -2676,6 +2679,7 @@
         /* a mouse anywhere on the page: the crystal leans and turns toward it */
         window.addEventListener("pointermove", function (ev) {
           if (held || ev.pointerType !== "mouse" || !running) return;
+          stir = performance.now();
           var r = host.getBoundingClientRect();
           tx = clamp((ev.clientX - (r.left + r.width / 2)) / (window.innerWidth * 0.42));
           ty = clamp((ev.clientY - (r.top + r.height / 2)) / (window.innerHeight * 0.55));
