@@ -299,6 +299,12 @@ export async function open(o = {}) {
     cave.start();
     if (o.at != null) { root.classList.remove("is-gate"); onStage(o.at, "dwell"); }
     makeSound(); /* audible now if the home page's click made the context; else from Begin */
+    /* the owl the flock can become at the way out is the portrait's Archimedes: his picture, sampled to points as the
+       portrait room does (16 KB, ours; if it fails, the cave's own drawing of him stays) */
+    Promise.all([import(here("./owl-points.js")), import(here("./figures.js"))]).then(([op, fg]) => {
+      const load = (ext) => { const im = new Image(); im.decoding = "async"; im.src = here(`./figures/archimedes.${ext}`); return im.decode().then(() => im); };
+      return load("avif").catch(() => load("webp")).then((img) => { if (cave && !closed) cave.setOwl(op.owlPointsOf(img, fg, cave.info().birds)); });
+    }).catch(() => {});
     requestAnimationFrame(() => root.classList.add("is-live"));
     if (lift) setTimeout(() => lift.classList.add("is-gone"), 700);
     win.__caveReady = true;

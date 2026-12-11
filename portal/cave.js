@@ -724,7 +724,7 @@ varying vec2 vNdc;
 void main(){ vNdc = position.xy; gl_Position = vec4(position.xy, 0.9999, 1.0); }`;
 const SPACE_FS = `
 varying vec2 vNdc;
-uniform mat4 uProjInv; uniform mat3 uCamRot; uniform float uSpace, uTime;
+uniform mat4 uProjInv; uniform mat3 uCamRot; uniform float uSpace, uTime, uNeb, uStar;
 float hash1(float n){ return fract(sin(n) * 43758.5453); }
 float hash31(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float vnoise3(vec3 x){
@@ -751,8 +751,8 @@ void main(){
   float dens = smoothstep(0.47, 0.9, n * 0.62 + m * 0.52);
   vec3 neb = mix(vec3(0.006, 0.012, 0.055), vec3(0.045, 0.022, 0.12), smoothstep(0.42, 0.85, m));
   neb = mix(neb, vec3(0.008, 0.07, 0.1), smoothstep(0.6, 0.84, n) * 0.65);
-  vec3 c = neb * dens * (0.3 + 1.4 * core) + vec3(0.95, 0.62, 0.26) * pow(m, 4.0) * 0.9 * smoothstep(0.52, 0.9, m) * dens * (0.25 + core);
-  c += stars(d, 190.0, 0.935) * (0.8 + 0.8 * dens) + stars(d, 80.0, 0.978) * 2.4 + stars(d, 30.0, 0.99) * 3.5 + vec3(0.0012, 0.0014, 0.004);
+  vec3 c = (neb * dens * (0.3 + 1.4 * core) + vec3(0.95, 0.62, 0.26) * pow(m, 4.0) * 0.9 * smoothstep(0.52, 0.9, m) * dens * (0.25 + core)) * uNeb;
+  c += (stars(d, 190.0, 0.935) * (0.8 + 0.8 * dens * uNeb) + stars(d, 80.0, 0.978) * 2.4 + stars(d, 30.0, 0.99) * 3.5) * uStar + vec3(0.0006, 0.0007, 0.0016);
   gl_FragColor = vec4(c * uSpace, 1.0);
 }`;
 /* streaks of light past the eye while it flies (the descent's plankton becoming stars) */
@@ -775,7 +775,7 @@ varying vec3 vCol;
 void main(){ gl_FragColor = vec4(vCol, 1.0); }`;
 /* the flock at the way out (portal/flock.js): each bird in the flock's own frame, laid over the Map */
 const BIRD_VS = `
-attribute vec4 aP; attribute float aEye;
+attribute vec4 aP; attribute vec3 aC;   /* in flight (x, y, z, flash); and on him: his brightness there, eye, edge */
 uniform vec3 uO, uEx, uEy, uEz; uniform float uU, uScale, uPxCap, uOn, uBlink;
 varying vec3 vCol;
 void main(){
@@ -783,13 +783,31 @@ void main(){
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   float landed = step(1.0, aP.w), fl = landed > 0.5 ? aP.w - 1.0 : aP.w;
-  float px = (0.011 + 0.003 * landed + 0.007 * aEye * landed) * uScale / max(-mv.z / uU, 0.05);
+  float lum = aC.x, eye = aC.y * landed, edge = aC.z;
+  float px = (0.011 + 0.004 * landed + 0.004 * eye) * uScale / max(-mv.z / uU, 0.05);
   gl_PointSize = clamp(px, 1.0, uPxCap * 2.0);
-  vec3 c = vec3(1.0, 0.7, 0.32) * (0.5 + 1.4 * fl) * (landed > 0.5 ? 0.42 : 0.6);
-  c = mix(c, vec3(1.0, 0.9, 0.7) * 1.1 * uBlink, aEye * landed);
+  /* in the flock every point is a gold bird; landed, each is the portrait's owl's own brightness there (as the room
+     draws him), his eyes a warm orange that close when he blinks */
+  vec3 gold = mix(vec3(0.85, 0.55, 0.22), vec3(1.0, 0.82, 0.5), clamp(lum * 1.6, 0.0, 1.0));
+  vec3 c = landed > 0.5 ? gold * (0.06 + 1.6 * pow(lum, 1.15) + 0.3 * edge) * (1.0 + 2.0 * fl) : vec3(1.0, 0.7, 0.32) * (0.5 + 1.4 * fl) * 0.6;
+  c = mix(c, vec3(1.0, 0.45, 0.08) * 1.4 * uBlink, eye);
   vCol = c * uOn * min(1.0, px * px);
   if (uOn < 0.001) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
+
+/* a soft darkness in his shape behind Archimedes as he lands, for his light to sit in (as the portrait room does), so
+   he reads over the Map on a narrow screen */
+const SHADE_VS = `
+uniform vec3 uO, uEx, uEy; uniform float uU; uniform vec4 uS;
+varying vec2 vQ;
+void main(){
+  vQ = position.xy;
+  vec3 p = uO + (uEx * (uS.x + position.x * uS.z) + uEy * (uS.y + position.y * uS.w)) * uU;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+const SHADE_FS = `
+varying vec2 vQ; uniform float uA;
+void main(){ float r = dot(vQ, vQ); gl_FragColor = vec4(0.0, 0.0, 0.0, uA * (1.0 - smoothstep(0.15, 1.0, r))); }`;
 
 /* Archimedes, perched: a line drawing of an owl in light (feet at 0, height 1), and the order his motes land in
    (talons first, then up the body; the ear tufts and the eyes last) */
@@ -970,7 +988,7 @@ export function createCave(THREE, o) {
     const tl = Math.hypot(x2 - x1, y2 - y1) || 1, j = (R() + R() + R() - 1.5) * 0.35, w = W(V3, x, y, 0.1);
     ra[k * 4] = w.x - ((y2 - y1) / tl) * j; ra[k * 4 + 1] = w.y; ra[k * 4 + 2] = w.z + ((x2 - x1) / tl) * j; ra[k * 4 + 3] = sn;
   }
-  const NB = { high: 3072, mid: 2560, low: 2048, basic: 1536 }[tier.name]; /* the first NB motes are the flock's birds */
+  const NB = { high: 4096, mid: 3072, low: 2048, basic: 1536 }[tier.name]; /* the first NB motes are the flock's birds */
   for (let k = 0; k < NB; k++) ra[k * 4 + 3] += 2;
   sg.setAttribute("aRoute", new THREE.BufferAttribute(ra, 4));
   /* chamber II's network: eight lights on the walls ahead of the eye, joined where they are nearest (a tree, and
@@ -1040,10 +1058,33 @@ export function createCave(THREE, o) {
   bg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NB * 3), 3));
   const aP = new THREE.BufferAttribute(flock.pos, 4); aP.setUsage(THREE.DynamicDrawUsage);
   bg.setAttribute("aP", aP);
-  bg.setAttribute("aEye", new THREE.BufferAttribute(owl.E, 1));
+  const owlC = new Float32Array(NB * 3);
+  for (let k = 0; k < NB; k++) { owlC[k * 3] = 0.45; owlC[k * 3 + 1] = owl.E[k]; }
+  const aCo = new THREE.BufferAttribute(owlC, 3);
+  bg.setAttribute("aC", aCo);
+  /* the portrait's owl (portal/owl-points.js), when the door has sampled his picture: each bird a point of him, landing
+     from his talons up, his eyes last */
+  function setOwl(pts) {
+    if (!pts || !pts.n) return;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let k = 0; k < pts.n; k++) { x0 = Math.min(x0, pts.x[k]); x1 = Math.max(x1, pts.x[k]); y0 = Math.min(y0, pts.y[k]); y1 = Math.max(y1, pts.y[k]); }
+    const H = y1 - y0 || 1, cx = (x0 + x1) / 2, key = new Float32Array(NB), ord = [];
+    for (let k = 0; k < NB; k++) {
+      const j = k % pts.n, jit = k < pts.n ? 0 : 0.004;
+      owl.X[k] = (pts.x[j] - cx) / H + (R() - 0.5) * jit; owl.Y[k] = (y1 - pts.y[j]) / H + (R() - 0.5) * jit;
+      owlC[k * 3] = pts.c[j * 3]; owlC[k * 3 + 1] = pts.c[j * 3 + 1]; owlC[k * 3 + 2] = pts.c[j * 3 + 2];
+      key[k] = owl.Y[k] + owlC[k * 3 + 1] * 9 + R() * 0.04; ord.push(k);
+    }
+    ord.sort((a, b) => key[a] - key[b]);
+    ord.forEach((k, r) => { owl.RK[k] = r / NB; });
+    aCo.needsUpdate = true;
+  }
   const birdU = { uO: { value: new V3() }, uEx: { value: new V3(1, 0, 0) }, uEy: { value: new V3(0, 1, 0) }, uEz: { value: new V3(0, 0, 1) }, uU: { value: 1 }, uScale, uPxCap, uOn: { value: 0 }, uBlink: { value: 1 } };
   const birdMat = glow(BIRD_VS, DOT_FS, birdU); birdMat.depthTest = false;
   const birdPts = put(new THREE.Points(bg, birdMat)); birdPts.renderOrder = 6; birdPts.visible = false;
+  const shadeU = { uO: birdU.uO, uEx: birdU.uEx, uEy: birdU.uEy, uU: birdU.uU, uS: { value: new THREE.Vector4() }, uA: { value: 0 } };
+  const shade = put(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: SHADE_VS, fragmentShader: SHADE_FS, uniforms: shadeU, transparent: true, depthTest: false, depthWrite: false })));
+  shade.renderOrder = 5.5; shade.visible = false;
 
   /* streaks of light past the eye while it flies out */
   const SN = 700, sd = new Float32Array(SN * 2 * 4), se = new Float32Array(SN * 2);
@@ -1055,7 +1096,7 @@ export function createCave(THREE, o) {
   const streaks = put(new THREE.LineSegments(stg, glow(STREAK_VS, STREAK_FS, streakU))); streaks.visible = false;
 
   /* space, behind everything, once the eye is out */
-  const spaceU = { uProjInv: { value: new THREE.Matrix4() }, uCamRot: { value: new THREE.Matrix3() }, uSpace: { value: 0 }, uTime };
+  const spaceU = { uProjInv: { value: new THREE.Matrix4() }, uCamRot: { value: new THREE.Matrix3() }, uSpace: { value: 0 }, uNeb: { value: 1 }, uStar: { value: 1 }, uTime };
   const spaceMat = new THREE.ShaderMaterial({ vertexShader: SPACE_VS, fragmentShader: SPACE_FS, uniforms: spaceU, depthTest: false, depthWrite: false, defines: { NEB_OCT: tier.levels >= 5 ? 5 : 3 } });
   const spaceQ = put(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), spaceMat)); spaceQ.renderOrder = -10;
 
@@ -1320,6 +1361,9 @@ export function createCave(THREE, o) {
     wasSpace = space;
     st.flash = Math.max(out ? sm(2.2, SNAP, dwell) * (1 - sm(SNAP, SNAP + 1.5, dwell)) : 0, Math.exp(-(T - leaveT) * 3.2));
     spaceU.uSpace.value = space ? 1 : 0; spaceQ.visible = space;
+    /* the nebula is there for the fall; by the final screen it has all but gone, a near-black void, so the eye is on
+       the Map and the button */
+    spaceU.uNeb.value = mix(0.55, 0.07, sm(SNAP + 1.5, 9.0, dwell)); spaceU.uStar.value = mix(1, 0.55, sm(SNAP + 1.5, 9.0, dwell));
     if (snapIn || snapBack) { camPos.copy(cp); look.copy(lookT); }
     if (st.mode === "intro" && !introSet) { camPos.copy(cp); look.copy(lookT); introSet = true; }
     camPos.lerp(cp, 1 - Math.exp(-dt * (rise > 0 ? 8 : out ? 3.5 : 5)));
@@ -1366,7 +1410,7 @@ export function createCave(THREE, o) {
   const curHome = (i, out) => { out[0] = flock.pos[i * 4]; out[1] = flock.pos[i * 4 + 1]; out[2] = flock.pos[i * 4 + 2]; };
   function flockStep(dt, dwell, fwd, right, upv) {
     if (dwell < FLOCK_AT) {
-      if (fk.on) { fk.on = false; fk.perched = false; fk.tR = Infinity; birdPts.visible = false; birdU.uOn.value = 0; }
+      if (fk.on) { fk.on = false; fk.perched = false; fk.tR = Infinity; birdPts.visible = false; birdU.uOn.value = 0; shade.visible = false; shadeU.uA.value = 0; }
       return;
     }
     const D = fk.D, U = Math.max(camPos.distanceTo(look), 1) * 0.5 / D;
@@ -1392,7 +1436,7 @@ export function createCave(THREE, o) {
     const homing = fk.tR < 1e9;
     if (fk.perch) { /* the button's top edge, and the owl's size from the screen */
       const r = fk.perch;
-      fk.oh = Math.min(0.3 * hy, 0.5 * hx);
+      fk.oh = Math.min(0.34 * hy, 0.55 * hx);
       fk.px = ((r.x0 + r.x1) / 2) * hx; fk.py = r.y1 * hy - 0.07 * fk.oh;
     }
     const live = ptr.onT > 0 && T - fk.moved < 2.5;
@@ -1413,6 +1457,10 @@ export function createCave(THREE, o) {
     aP.needsUpdate = true;
     if (homing && !fk.perched && flock.done()) { fk.perched = true; if (o.onStage) o.onStage(5, "perch"); }
     birdU.uOn.value = sm(0, 0.5, fk.t);
+    const sa = (fk.tR < 1e9 ? 0.78 : 0) * (narrow ? 1 : 0.7);
+    shadeU.uA.value += (sa * sm(0, 0.5, flock.landed() / NB + 0.15) - shadeU.uA.value) * (1 - Math.exp(-dt * 3));
+    shadeU.uS.value.set(fk.px || 0, (fk.py || 0) + fk.oh * 0.5, fk.oh * 0.62, fk.oh * 0.72);
+    shade.visible = shadeU.uA.value > 0.003;
     birdU.uBlink.value = fk.perched ? 1 - 0.85 * sm(0.0, 0.05, (T % 4.3) - 3.9) * (1 - sm(0.1, 0.2, (T % 4.3) - 3.9)) : 1;
   }
   /* the pointer moved: the flock follows it. Archimedes, once perched, bursts back into a flock only when the pointer
@@ -1421,7 +1469,7 @@ export function createCave(THREE, o) {
     fk.moved = T;
     if (!fk.on || !fk.perched) return;
     const x = nx * fk.hx, y = ny * fk.hy;
-    if (Math.abs(x - fk.px) > fk.oh * 0.42 || y < fk.py || y > fk.py + fk.oh * 1.08) return;
+    if (Math.abs(x - fk.px) > fk.oh * 0.38 || y < fk.py || y > fk.py + fk.oh * 1.04) return;
     flock.burst(curHome, [fk.px, fk.py + fk.oh * 0.5, 0]);
     fk.tR = Infinity; fk.perched = false; fk.t0 = T;
     if (o.onStage) o.onStage(5, "fly");
@@ -1489,6 +1537,7 @@ export function createCave(THREE, o) {
     },
     /* the page's button at the way out, where Archimedes lands (its rectangle on the screen, -1..1, y up) */
     perch(r) { fk.perch = r; },
+    setOwl,
     /* a quick flick of the pointer (screen units a second): part of the swarm is thrown that way, then regathers */
     flick(vx, vy) {
       const v = new V3().addScaledVector(flickR, vx).addScaledVector(flickU, vy);
@@ -1501,7 +1550,7 @@ export function createCave(THREE, o) {
     resize(w, h) { Wd = w; Ht = h; dpr = Math.min(dpr, Math.max(0.6, budget())); dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6; layout(); },
     state() { return { gate: st.mode === "intro" && gate.shown, mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, outT: st.outT, flash: st.flash, perched: fk.perched, paused: st.paused }; },
     layers: { floor: () => floorMesh, roof: () => roofMesh, rock: () => rockPts, trail: () => trailPts, fx: () => fxPts, dust: () => dustPts, swarm: () => swarmPts, birds: () => birdPts, bloom: (b) => { bloomOn = b; } },
-    info() { return { tier: tier.name, dpr, bloom: bloomOn, rock: rock.n, motes: mn, buildMs: Math.round(tBuild), glints: rock.glints.length }; },
+    info() { return { tier: tier.name, birds: NB, dpr, bloom: bloomOn, rock: rock.n, motes: mn, buildMs: Math.round(tBuild), glints: rock.glints.length }; },
     dispose() {
       running = false; if (raf) cancelAnimationFrame(raf);
       scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });

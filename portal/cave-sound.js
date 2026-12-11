@@ -13,7 +13,8 @@
      V    the torch: it catches (a rush and a thump), and it burns (a roar with a low body, and crackle) until the
           swarm lets go; its chord (C)
      VI   the way out: the theme whole, a wide D major opening; air rising as the eye flies into the light, a bloom
-          of bells as the light fills the screen, and bells as the birds lift off. Archimedes, if he lands on the
+          of bells as the light fills the screen; then a slow lullaby in D major on soft bells over breathing chords,
+          for as long as the visitor stays, and bells as the birds lift off. Archimedes, if he lands on the
           button, hoots twice; his wings flutter when he goes
    Every chamber's sounds stop when the swarm moves on. Off, the context is suspended, so it costs nothing.
 
@@ -183,14 +184,18 @@ export function createSound(ctx, o) {
       }
     }
     if (i === 5) { /* the way out */
-      const lp = ctx.createBiquadFilter(), e = ctx.createGain(), s0 = Math.max(2.4, off);
-      lp.type = "lowpass"; lp.frequency.setValueAtTime(380, T(s0)); lp.frequency.exponentialRampToValueAtTime(2600, T(Math.max(8, s0 + 0.5)));
-      e.gain.setValueAtTime(0, T(s0)); e.gain.linearRampToValueAtTime(1, T(Math.max(6, s0 + 0.5)));
-      lp.connect(e); e.connect(g); e.connect(send);
-      [[146.83, 0.03], [220, 0.026], [293.66, 0.022], [369.99, 0.016], [440, 0.014], [659.25, 0.009]].forEach(([f, a], k) => {
-        const s = ctx.createOscillator(), sg = ctx.createGain(); s.type = k % 2 ? "triangle" : "sine"; s.frequency.value = f; s.detune.value = (k - 2) * 3;
-        sg.gain.value = a; s.connect(sg); sg.connect(lp); s.start(T(s0)); (g.src = g.src || []).push(s);
-      });
+      if (off < 7.5) { /* a wide D major opening as the eye flies into the light, letting go once the song begins */
+        const lp = ctx.createBiquadFilter(), e = ctx.createGain(), s0 = Math.max(2.4, off);
+        lp.type = "lowpass"; lp.frequency.setValueAtTime(380, T(s0)); lp.frequency.exponentialRampToValueAtTime(2600, T(Math.max(4.2, s0 + 0.5)));
+        e.gain.setValueAtTime(0, T(s0)); e.gain.linearRampToValueAtTime(1, T(Math.max(3.6, s0 + 0.5)));
+        e.gain.setValueAtTime(1, T(Math.max(4.6, s0 + 0.6))); e.gain.linearRampToValueAtTime(0, T(7.4));
+        lp.connect(e); e.connect(g); e.connect(send);
+        [[146.83, 0.03], [220, 0.026], [293.66, 0.022], [369.99, 0.016], [440, 0.014], [659.25, 0.009]].forEach(([f, a], k) => {
+          const s = ctx.createOscillator(), sg = ctx.createGain(); s.type = k % 2 ? "triangle" : "sine"; s.frequency.value = f; s.detune.value = (k - 2) * 3;
+          sg.gain.value = a; s.connect(sg); sg.connect(lp); s.start(T(s0)); s.stop(T(7.5));
+        });
+      }
+      song(g, t, off);
       if (live(1.6)) { /* flying into the light: air rising to the flash, and a bloom of bells as it fills the screen */
         const n = noiseSrc(T(1.6)), bp = ctx.createBiquadFilter(), ne = ctx.createGain();
         bp.type = "bandpass"; bp.Q.value = 0.9; bp.frequency.setValueAtTime(220, T(1.6)); bp.frequency.exponentialRampToValueAtTime(3200, T(3.3));
@@ -199,6 +204,44 @@ export function createSound(ctx, o) {
       }
       [587.33, 880, 1174.7, 1760].forEach((f, k) => { const s1 = 3.3 + k * 0.05; if (live(s1)) bell(g, T(s1), f, 0.022 - k * 0.003, 0.6); });
       for (let k = 0; k < 10; k++) { const s1 = 7.0 + k * 0.16; if (live(s1)) bell(g, T(s1), HIGH[k % 6] * (k > 5 ? 2 : 1), 0.012, 0.5); } /* the birds lift off */
+    }
+  }
+
+  /* the way out's song: a slow lullaby in D major on soft bells (the theme's notes, now in the major), over chords
+     that breathe (D, G, B minor, A), four bars of six slow beats; then again, sparer, with the chords rolled like a
+     harp; and so on, for as long as the visitor stays. Scheduled a few bars ahead while its group is the one playing */
+  const SONG = [
+    [[146.83, 220, 329.63, 369.99], [[739.99, 1], [659.25, 1], [587.33, 1], [440, 3]]],
+    [[196, 246.94, 293.66, 369.99], [[493.88, 1], [554.37, 1], [587.33, 1], [659.25, 3]]],
+    [[123.47, 246.94, 293.66, 369.99], [[739.99, 1], [880, 1], [783.99, 1], [739.99, 2], [659.25, 1]]],
+    [[110, 220, 277.18, 329.63], [[587.33, 1], [659.25, 1], [554.37, 1], [587.33, 3]]],
+  ];
+  function tone(g, at, f, a) { /* a soft bell: nearly a sine, a little octave, a long fall into the echo */
+    [[1, 1, 3.4], [2, 0.16, 1.6], [3, 0.04, 0.8]].forEach(([m, k, dec]) => {
+      const s = ctx.createOscillator(), e = ctx.createGain();
+      s.frequency.value = f * m; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(a * k, at + 0.025);
+      e.gain.exponentialRampToValueAtTime(1e-4, at + dec);
+      s.connect(e); e.connect(g); const w = ctx.createGain(); w.gain.value = 0.55; e.connect(w); w.connect(send);
+      s.start(at); s.stop(at + dec + 0.05);
+    });
+  }
+  function song(g, t, off) {
+    const BEAT = 0.9, BAR = 6 * BEAT, S0 = 5.0;
+    let bar = Math.max(0, Math.ceil((off - S0) / BAR)), next = S0 + bar * BAR;
+    const play = (b, s) => {
+      const [ch, mel] = SONG[b % 4], sparse = Math.floor(b / 4) % 2 === 1, at = t + s - off;
+      pad(g, at, at + BAR + 0.9, ch, 0.0055);
+      let u = 0;
+      mel.forEach(([f, n]) => { if (!sparse || n >= 2) tone(g, at + u * BEAT, f, sparse ? 0.016 : 0.019); u += n; });
+      if (sparse) ch.forEach((f, k) => tone(g, at + 0.12 + k * 0.24, f * 2, 0.007));
+    };
+    const fill = (h) => { while (next < h) { play(bar++, next); next += BAR; } };
+    fill(Math.max(off, S0) + 4 * BAR);
+    if (typeof setInterval === "function") {
+      const iv = setInterval(() => {
+        if (group !== g || ctx.state === "closed") { clearInterval(iv); return; }
+        try { fill(now() - t + off + 3 * BAR); } catch (e) { clearInterval(iv); }
+      }, 2000);
     }
   }
 
