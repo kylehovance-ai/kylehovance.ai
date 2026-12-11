@@ -106,15 +106,26 @@ function buildField() {
     const c = j * NX + i;
     D[c] = inside ? Math.sqrt(md) : -Math.sqrt(md);
     if (D[c] < -10) { S[c] = 0; continue; }
-    let bs = 0, bd = 1e9;
-    for (let p = 0; p < PATH.n; p += 2) { const dx = PATH.X[p] - x, dy = PATH.Y[p] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; bs = p * DS; } }
-    S[c] = bs;
-    let fk = 0, fp = 0, fd = bd * 0.6;
+    let bd = 1e9;
+    for (let p = 0; p < PATH.n; p += 2) { const dx = PATH.X[p] - x, dy = PATH.Y[p] - y, d = dx * dx + dy * dy; if (d < bd) bd = d; }
+    let fk = 0, fp = 0, fd = bd * 0.6, fn = 1e9;
     for (let k = 0; k < 5; k++) {
       const st = stops[k];
       if (Math.hypot(x - st[0], y - st[1]) < 34) continue;
-      for (let q = 0; q <= 32; q++) { const dx = fs[k][q][0] - x, dy = fs[k][q][1] - y, d = dx * dx + dy * dy; if (d < fd) { fd = d; fk = k + 1; fp = q / 32; } }
+      for (let q = 0; q <= 32; q++) { const dx = fs[k][q][0] - x, dy = fs[k][q][1] - y, d = dx * dx + dy * dy; if (d < fn) fn = d; if (d < fd) { fd = d; fk = k + 1; fp = q / 32; } }
     }
+    /* when the swarm's light first reaches here: the earliest trail point within reach, plus the distance beyond it
+       (slow into a side passage, which waits for the probe). Continuous across the plan, so the memory spreads as
+       a front; the nearest trail point jumped between loops and drew hard-edged slabs on the walls */
+    const slow = 1 + 6 * sm(-8, 8, Math.sqrt(bd) - Math.sqrt(fn));
+    let arr = 1e9;
+    for (let p = 0; p < PATH.n; p += 2) {
+      const sp = p * DS;
+      if (sp >= arr) break;
+      const dx = PATH.X[p] - x, dy = PATH.Y[p] - y, a = sp + Math.max(Math.sqrt(dx * dx + dy * dy) - 45, 0) * slow;
+      if (a < arr) arr = a;
+    }
+    S[c] = arr;
     FK[c] = fk; FP[c] = fp;
   }
   { /* one soft pass over the field inside the cave, so the drawn contours bend instead of kinking */
@@ -286,10 +297,11 @@ void main(){
   }
   vec3 n = normalize(vN);
   /* rock seen from its other side (a fold at a passage mouth) is lit as if facing the eye */
-  if (dot(n, cameraPosition - vW) < 0.0) n = -n;
+  vec3 Vn = normalize(cameraPosition - vW);
+  n = normalize(n - 2.0 * min(dot(n, Vn), 0.0) * Vn); /* mirrored, not flipped: no seam where it turns away */
   float fi = vInfo.y;
   float fr = fi < 0.5 ? 0.0 : fi < 1.5 ? uFeelA.x : fi < 2.5 ? uFeelA.y : fi < 3.5 ? uFeelA.z : fi < 4.5 ? uFeelA.w : uFeelB;
-  float seen = fi > 0.5 ? smoothstep(vInfo.z - 0.12, vInfo.z, fr) : smoothstep(vInfo.x - 70.0, vInfo.x - 20.0, uHeadS);
+  float seen = max(smoothstep(vInfo.x - 70.0, vInfo.x - 20.0, uHeadS), fi > 0.5 ? smoothstep(vInfo.z - 0.12, vInfo.z, fr) : 0.0);
   seen = max(seen, uSeeAll);
   float line = uKind < 0.5 ? lineAt(vInfo.w / 7.0, 0.5) * smoothstep(2.0, 5.0, vInfo.w) : lineAt(hl / 0.42, 0.5) * smoothstep(0.15, 0.4, hl);
   vec3 L = uHead - vW; float dl2 = dot(L, L); L *= inversesqrt(max(dl2, 1e-4));
@@ -338,7 +350,7 @@ void main(){
   gl_Position = projectionMatrix * mv;
   float fi = aInfo.y;
   float fr = fi < 0.5 ? 0.0 : fi < 1.5 ? uFeelA.x : fi < 2.5 ? uFeelA.y : fi < 3.5 ? uFeelA.z : fi < 4.5 ? uFeelA.w : uFeelB;
-  float seen = fi > 0.5 ? smoothstep(aInfo.z - 0.12, aInfo.z, fr) : smoothstep(aInfo.x - 70.0, aInfo.x - 20.0, uHeadS);
+  float seen = max(smoothstep(aInfo.x - 70.0, aInfo.x - 20.0, uHeadS), fi > 0.5 ? smoothstep(aInfo.z - 0.12, aInfo.z, fr) : 0.0);
   seen = max(seen, uSeeAll);
   float c = abs(fract(aKC.x) - 0.5) * 2.0;
   float line = smoothstep(0.84, 0.98, c);
