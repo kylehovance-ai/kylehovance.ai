@@ -14,12 +14,14 @@ And for every script and stylesheet file the site serves:
     they import or point to exists (this covers the portal and the contact form);
   - every file in /vendor/ matches its checksum in vendor/README.md.
 And for the site: sitemap.xml lists every indexable page and only real pages, the manifest's icons exist,
-and /.well-known/security.txt has a future Expires.
+/.well-known/security.txt has a future Expires,
+every link in llms.txt resolves, and any FAQPage markup matches the visible FAQ word for word.
 
 [[KYLE: ...]] placeholders are listed as warnings, not failures.
 Usage: python3 tools/site_check.py [site_root]   (exit 1 on any failure)
 """
 import hashlib
+import html
 import json
 import re
 import sys
@@ -286,6 +288,45 @@ def main():
                 fails.append(f"sitemap.xml does not list {rel}")
             if p.canonical and p.canonical not in locs:
                 fails.append(f"{rel}: canonical {p.canonical} is not the URL in sitemap.xml")
+
+    # FAQPage structured data must say exactly what the visible FAQ says, question for question (Google treats
+    # markup that differs from the page as spam). The FAQ is the <details> list in the section its url points to.
+    strip = lambda t: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", t))).strip()  # noqa: E731
+    for path, p in parsed.items():
+        rel = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8")
+        for block in p.jsonld:
+            try:
+                data = json.loads(block)
+            except ValueError:
+                continue
+            for node in data.get("@graph", [data]):
+                if node.get("@type") != "FAQPage":
+                    continue
+                frag = urlsplit(node.get("url") or node.get("@id") or "").fragment
+                sec = re.search(r'id="%s".*?</section>' % re.escape(frag), text, re.S) if frag else None
+                if not sec:
+                    fails.append(f"{rel}: FAQPage points to #{frag}, which has no section")
+                    continue
+                shown = [(strip(q), strip(a)) for q, a in re.findall(r"<details>\s*<summary>(.*?)</summary>(.*?)</details>", sec.group(0), re.S)]
+                marked = [(q.get("name", ""), (q.get("acceptedAnswer") or {}).get("text", "")) for q in node.get("mainEntity", [])]
+                if len(shown) != len(marked):
+                    fails.append(f"{rel}: FAQPage has {len(marked)} questions, the page shows {len(shown)}")
+                for (sq, sa), (mq, ma) in zip(shown, marked):
+                    if sq != mq:
+                        fails.append(f"{rel}: FAQPage question differs from the page: {mq!r} vs {sq!r}")
+                    elif sa != ma:
+                        fails.append(f"{rel}: FAQPage answer to {mq!r} differs from the page")
+
+    # llms.txt: every link to this site resolves to a page (and #fragment to a real id)
+    lt = root / "llms.txt"
+    if lt.exists():
+        for url in re.findall(r"\((https://kylehovance\.ai/[^)\s]*)\)", lt.read_text(encoding="utf-8")):
+            f, frag = target_file(root, root / "index.html", url)
+            if f is None or f == "external" or not f.exists():
+                fails.append(f"llms.txt links to {url}, which is not a page")
+            elif frag and frag not in (parsed.get(f) or parse(f)).ids:
+                fails.append(f"llms.txt links to {url}, which points to a missing id")
 
     # manifest icons
     mf = root / "site.webmanifest"
