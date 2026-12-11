@@ -54,6 +54,7 @@ export async function open(o = {}) {
 <canvas class="cave-canvas" aria-hidden="true"></canvas>
 <div class="cave-veil" aria-hidden="true"></div>
 <button type="button" class="cave-close" aria-label="Close and go back to the page"><span aria-hidden="true">×</span></button>
+<button type="button" class="cave-sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="spk" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="wave" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="mute" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button>
 <div class="cave-card">
   <p class="cave-num" aria-hidden="true"></p>
   <h2 id="cave-h" tabindex="-1"></h2>
@@ -88,7 +89,8 @@ export async function open(o = {}) {
   d.documentElement.classList.add("cave-open");
   requestAnimationFrame(() => root.classList.add("is-open"));
 
-  let cave = null, closed = false, shown = -1, finaleShown = false, raf = 0;
+  let cave = null, closed = false, shown = -1, finaleShown = false, raf = 0, snd = null, sndCtx = null, sndOn = false, lastFlick = 0;
+  let caveMod = null;
   if (!o.fromHistory) win.history.pushState({ cave: true }, "");
 
   function showStage(i) {
@@ -105,6 +107,7 @@ export async function open(o = {}) {
     rail.forEach((b, k) => { b.classList.toggle("is-here", k === i); b.classList.toggle("is-past", k < i); if (k === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
   }
   function onStage(i, kind) {
+    if (snd) snd.stage(i, kind);
     if (kind === "dwell") showStage(i);
     else { card.classList.remove("is-in"); shown = -1; rail.forEach((b, k) => b.classList.toggle("is-past", k < i)); }
   }
@@ -129,6 +132,7 @@ export async function open(o = {}) {
     win.removeEventListener("keydown", onKey, true);
     win.removeEventListener("resize", onResize);
     d.removeEventListener("visibilitychange", onVis);
+    if (snd) snd.dispose(); else if (sndCtx && sndCtx.close) sndCtx.close().catch(() => {});
     root.classList.remove("is-open");
     d.documentElement.classList.remove("cave-open");
     setTimeout(() => { if (cave) { try { cave.dispose(); } catch (e) {} cave = null; } root.remove(); }, 450);
@@ -157,24 +161,58 @@ export async function open(o = {}) {
     }
   }
   function onResize() { if (cave) cave.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); }
-  function onVis() { if (cave) cave.pause(d.hidden); }
+  function onVis() { if (cave) cave.pause(d.hidden); if (snd) snd.pause(d.hidden); }
 
   win.addEventListener("keydown", onKey, true);
   win.addEventListener("resize", onResize);
   d.addEventListener("visibilitychange", onVis);
   $(".cave-close").addEventListener("click", close);
   rail.forEach((b) => b.addEventListener("click", () => cave && cave.go(+b.dataset.i)));
+  /* sound: off until asked for; made in the browser (portal/cave-sound.js, fetched only now), nothing remembered */
+  const sndBtn = $(".cave-sound");
+  sndBtn.addEventListener("click", () => {
+    sndOn = !sndOn;
+    sndBtn.setAttribute("aria-pressed", String(sndOn));
+    if (sndOn) {
+      if (!sndCtx) {
+        const AC = win.AudioContext || win.webkitAudioContext;
+        if (!AC) { sndOn = false; sndBtn.setAttribute("aria-pressed", "false"); sndBtn.hidden = true; return; }
+        sndCtx = new AC(); /* made inside the tap, so the browser lets it play */
+        import(here("./cave-sound.js")).then((m) => {
+          if (closed) return;
+          snd = m.createSound(sndCtx, { DWELL: caveMod.DWELL, IGNITE: caveMod.IGNITE });
+          if (cave) { const st = cave.state(); snd.stage(st.i, st.mode, st.mode === "dwell" ? st.p * caveMod.DWELL : 0); }
+          if (sndOn) snd.level(true); else sndCtx.suspend().catch(() => {});
+        }).catch(() => { sndBtn.hidden = true; });
+      } else if (snd) { snd.level(true); }
+      sndCtx.resume().catch(() => {});
+    } else if (snd) {
+      snd.level(false);
+      setTimeout(() => { if (!sndOn && sndCtx.state === "running") sndCtx.suspend().catch(() => {}); }, 400);
+    }
+  });
   /* the lantern follows the pointer; on touch, only while a finger is down */
+  /* and a quick flick throws part of the swarm, which gathers again */
+  let px = 0, py = 0, pT = 0, vx = 0, vy = 0;
   const pt = (ev, on) => {
     if (!cave) return;
     const r = root.getBoundingClientRect();
-    cave.pointer(((ev.clientX - r.left) / r.width) * 2 - 1, -(((ev.clientY - r.top) / r.height) * 2 - 1), on);
+    const x = ((ev.clientX - r.left) / r.width) * 2 - 1, y = -(((ev.clientY - r.top) / r.height) * 2 - 1), t = ev.timeStamp / 1000;
+    cave.pointer(x, y, on);
+    const dt = t - pT;
+    if (pT && dt > 0.004 && dt < 0.1) {
+      const k = Math.min(1, dt / 0.04);
+      vx += ((x - px) / dt - vx) * k; vy += ((y - py) / dt - vy) * k;
+      const sp = Math.hypot(vx, vy);
+      if (sp > 4.5 && t - lastFlick > 0.3 && cave.state().finale <= 0) { lastFlick = t; cave.flick(vx, vy); }
+    } else { vx = 0; vy = 0; }
+    px = x; py = y; pT = t;
   };
   canvas.addEventListener("pointermove", (ev) => pt(ev, ev.pointerType === "mouse" || ev.buttons > 0));
   canvas.addEventListener("pointerdown", (ev) => pt(ev, true));
   canvas.addEventListener("pointerleave", (ev) => pt(ev, false));
   canvas.addEventListener("pointerup", (ev) => { if (ev.pointerType !== "mouse") pt(ev, false); });
-  canvas.addEventListener("click", () => { if (cave && cave.state().finale <= 0) cave.next(); });
+  canvas.addEventListener("click", (ev) => { if (cave && cave.state().finale <= 0 && ev.timeStamp / 1000 - lastFlick > 0.4) cave.next(); });
   /* the way out: the page's own Map button, which opens Talk to Kyle about the Map */
   endEl.addEventListener("click", (ev) => {
     const a = ev.target.closest && ev.target.closest("a[data-portal]");
@@ -195,6 +233,7 @@ export async function open(o = {}) {
   try {
     const [THREE, mod] = await Promise.all([import(here("../vendor/three.module.min.js")), import(here("./cave.js"))]);
     if (closed) return active;
+    caveMod = mod;
     const w = root.clientWidth || win.innerWidth, h = root.clientHeight || win.innerHeight;
     cave = mod.createCave(THREE, { canvas, width: w, height: h, dpr: win.devicePixelRatio || 1, onStage, onFail: fail });
     win.__cave = cave;

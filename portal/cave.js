@@ -23,6 +23,7 @@ const DROP = 0.07;       /* the floor falls this much per metre forward: deeper 
 const EYE = 1.45, HEAD_H = 1.35;
 const LAG = 62;          /* how far (drawing units) the eye follows behind the swarm */
 export const DWELL = 7.5; /* seconds in each chamber */
+export const IGNITE = 1.8; /* seconds into chamber V when the swarm's torch catches (the sound keeps time with it) */
 const STOPS = 6;
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -269,7 +270,7 @@ const SHELL_FS = `
 uniform float uKind, uHeadS, uTime, uFog, uSeeAll, uRoofCut, uLamp, uMem, uDrop, uRim;
 uniform vec4 uFeelA; uniform float uFeelB;
 uniform vec3 uHead, uSonarC, uTorchP, uExitP, uLampDir, uMemCol, uHole;
-uniform vec4 uFx, uSky, uGlintC, uDangerA, uDangerB;
+uniform vec4 uFx, uSky, uGlintC, uDangerA, uDangerB, uArr;
 varying vec3 vW; varying vec3 vN; varying vec4 vInfo; varying float vDist;
 float lineAt(float x, float w){
   float fw = max(fwidth(x), 1e-4);
@@ -312,6 +313,9 @@ void main(){
   col += vec3(1.0, 0.78, 0.36) * line * uGlintC.w * exp(-dot(gc, gc) * 0.05) * (0.65 + 0.35 * sin(uTime * 2.0 + vW.y * 3.0 + vW.x * 2.0));
   vec3 da = vW - uDangerA.xyz, db = vW - uDangerB.xyz;
   col += vec3(1.0, 0.3, 0.12) * (0.15 + 0.85 * line) * uDangerA.w * (exp(-dot(da, da) * 0.45) + exp(-dot(db, db) * 0.45)) * (0.7 + 0.3 * sin(uTime * 3.4));
+  /* arriving in a chamber: a ring of gold runs out across the floor and along its lines */
+  float ar = length(vW.xz - uArr.xz) - uArr.w * 6.5;
+  col += vec3(1.0, 0.72, 0.34) * uArr.y * exp(-ar * ar * 5.0) * (0.12 + 0.88 * line) * (uKind < 0.5 ? 1.0 : 0.5 * (1.0 - smoothstep(0.2, 1.4, hl)));
   col += uMemCol * seen * line * 0.15 * uMem * (0.3 + 0.7 * exp(-vDist * 0.08));
   col += vec3(1.0, 0.74, 0.4) * line * (0.1 + lam) * 0.4 * exp(-0.6 * dl);
   if (uKind > 0.5 && uRoofCut < 20.0) col += uMemCol * 1.8 * uRim * (1.0 - smoothstep(0.0, 0.12, uRoofCut - hl));
@@ -374,9 +378,9 @@ void main(){
 
 const SWARM_VS = `
 attribute vec4 aSeed;
-uniform vec3 uHead, uVel, uLean, uFA, uFB, uFC, uFD, uGoal;
-uniform float uTime, uScale, uPxCap, uProbe, uProbeW, uSpread, uGoalW, uGlow;
-varying float vB;
+uniform vec3 uHead, uVel, uLean, uFA, uFB, uFC, uFD, uGoal, uTorchB, uFlick;
+uniform float uTime, uScale, uPxCap, uProbe, uProbeW, uSpread, uGoalW, uGlow, uForm;
+varying float vB; varying vec4 vC;
 vec3 bez(float t){ float u = 1.0 - t; return u*u*u*uFA + 3.0*u*u*t*uFB + 3.0*u*t*t*uFC + t*t*t*uFD; }
 void main(){
   float dir = aSeed.y < 0.5 ? -1.0 : 1.0;
@@ -398,20 +402,79 @@ void main(){
   float gm = step(0.16, aSeed.w) * step(aSeed.w, 0.42);
   vec3 gp = uGoal + normalize(off + 1e-3) * (0.35 + 0.5 * aSeed.z);
   p = mix(p, gp, gm * uGoalW);
+  vec3 col = vec3(1.0, 0.52, 0.14);
+  float bri = 1.0, sz = 1.0, wh = 1.0;
+  /* the torch (chamber V): the swarm stands up as a torch, foot first, then the handle, the eight-ribbed cage,
+     and the flame catches; each mote has one place in it, and a flame mote rises, cools and is born again */
+  if (uForm > 0.001) {
+    float role = fract(aSeed.x * 7.13 + aSeed.w * 3.71 + aSeed.z * 1.37);
+    float u1 = fract(aSeed.y * 13.7 + aSeed.z * 5.3), u2 = fract(aSeed.z * 17.3 + aSeed.x * 3.1), u3 = fract(aSeed.w * 11.1 + aSeed.y * 2.3);
+    vec3 q; vec3 tc; float tb, ts = 1.0, delay, tw = 0.8;
+    if (role < 0.06) {            /* the foot: a low cairn the handle stands in */
+      float ang = u2 * 6.2831, el = u1 * 1.45;
+      float rr = 0.26 * (0.85 + 0.15 * sin(ang * 5.0 + u3 * 3.0));
+      q = vec3(cos(ang) * sin(el) * rr, cos(el) * rr * 0.55, sin(ang) * sin(el) * rr);
+      tc = vec3(0.62, 0.34, 0.12); tb = 0.55; delay = 0.0;
+    } else if (role < 0.25) {     /* the handle, bound in a spiral wrap */
+      float y = 0.08 + u1 * 1.14, ang = u2 * 6.2831;
+      float wrap = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(y * 30.0 + ang));
+      float rad = mix(0.042, 0.068, y / 1.22) + 0.008 * wrap;
+      q = vec3(cos(ang) * rad, y, sin(ang) * rad);
+      tc = mix(vec3(0.6, 0.32, 0.1), vec3(1.0, 0.7, 0.3), 0.3 + 0.7 * wrap); tb = 0.55 + 0.55 * wrap; tw = 0.35; delay = 0.06 + 0.34 * u1;
+    } else if (role < 0.37) {     /* the cage: eight ribs and three rings */
+      float y, ang;
+      if (u3 < 0.62) { y = 1.22 + u1 * 0.34; ang = (floor(u2 * 8.0) + 0.5) * 0.7854; }
+      else { y = u3 < 0.76 ? 1.22 : u3 < 0.88 ? 1.39 : 1.56; ang = u2 * 6.2831; }
+      float k = (y - 1.22) / 0.34, rad = mix(0.07, 0.21, pow(k, 0.75));
+      q = vec3(cos(ang) * rad, y, sin(ang) * rad);
+      tc = vec3(1.0, 0.72, 0.32); tb = 1.0; tw = 0.55; delay = 0.42 + 0.12 * k;
+    } else if (role < 0.88) {     /* the flame: a core and six tongues that lick up, sway and taper to their tips */
+      float lt = fract(uTime * (0.55 + 0.4 * u1) + u2);
+      float k = floor(u3 * 6.0), core = step(fract(u3 * 6.0), 0.3);
+      float lick = 0.5 + 0.5 * sin(uTime * (1.9 + 0.41 * k) + k * 1.9) * sin(uTime * 0.77 + k * 4.1);
+      float H = core > 0.5 ? 1.3 + 0.15 * sin(uTime * 3.1) : mix(0.7, 1.95, lick);
+      float y = 1.36 + H * lt;
+      float ta = (k + 0.5) * 1.0472 + 0.5 * sin(uTime * 0.6 + k);
+      vec2 c = vec2(cos(ta), sin(ta)) * (core > 0.5 ? 0.0 : 0.07 + 0.07 * sin(lt * 3.1416));
+      c += lt * lt * vec2(0.2 * sin(uTime * 3.7 + k * 1.3 - lt * 4.0), 0.2 * cos(uTime * 3.1 + k * 2.1 - lt * 3.5));
+      float R = (core > 0.5 ? 0.19 : 0.09) * pow(1.0 - lt, 0.9) * smoothstep(0.0, 0.1, lt) + 0.01;
+      float rr = R * sqrt(fract(u1 * 7.7 + u3 * 3.3)), ang = u1 * 6.2831 + lt * 3.0;
+      q = vec3(c.x + cos(ang) * rr, y, c.y + sin(ang) * rr);
+      float heat = (1.0 - lt) * (core > 0.5 ? 1.0 : 0.85);
+      tc = mix(vec3(0.6, 0.07, 0.03), vec3(1.0, 0.34, 0.06), smoothstep(0.0, 0.3, heat));
+      tc = mix(tc, vec3(1.0, 0.64, 0.18), smoothstep(0.3, 0.62, heat));
+      tc = mix(tc, vec3(1.0, 0.9, 0.64), smoothstep(0.7, 0.95, heat));
+      tb = smoothstep(0.0, 0.08, lt) * (1.0 - smoothstep(0.7, 1.0, lt)) * (core > 0.5 ? 0.75 : 1.35); ts = 1.15; tw = 0.25 * smoothstep(0.55, 0.95, heat); delay = 0.66 + 0.16 * u1;
+    } else {                      /* embers, thrown up and drifting off */
+      float lt = fract(uTime * 0.3 * (0.7 + 0.6 * u1) + u2);
+      vec2 dr = vec2(cos(u3 * 6.2831), sin(u3 * 6.2831)) * (0.08 + 0.7 * lt * u1) + 0.3 * lt * vec2(sin(uTime * 1.3 + u3 * 9.0), cos(uTime * 1.1 + u1 * 9.0));
+      q = vec3(dr.x, 1.7 + 2.1 * lt, dr.y);
+      tw = 0.1; tc = vec3(1.0, 0.46, 0.12); tb = (1.0 - lt) * (0.55 + 0.45 * sin(uTime * 13.0 + u2 * 40.0)); ts = 0.75; delay = 0.8;
+    }
+    float f = clamp((uForm * 1.75 - delay) / 0.55, 0.0, 1.0);
+    f = f * f * (3.0 - 2.0 * f);
+    p = mix(p, uTorchB + q * 1.2, f);
+    col = mix(col, tc, f); bri = mix(1.0, tb, f); sz = mix(1.0, ts, f); wh = mix(1.0, tw, f);
+  }
+  /* a flick of the pointer: half the swarm is thrown, then gathers again */
+  float fm = step(fract(aSeed.x * 5.31 + aSeed.y * 2.17), 0.5);
+  vec3 rd = vec3(sin(aSeed.z * 40.0), sin(aSeed.w * 37.0), cos(aSeed.y * 43.0));
+  p += (uFlick * (0.5 + 1.2 * aSeed.y) + rd * length(uFlick) * 0.7) * fm * (0.35 + 0.65 * aSeed.x);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float px = 0.017 * (0.6 + 0.8 * aSeed.y) * uScale / max(-mv.z, 0.05);
+  float px = 0.017 * sz * (0.6 + 0.8 * aSeed.y) * uScale / max(-mv.z, 0.05);
   gl_PointSize = clamp(px, 1.0, uPxCap * 1.5);
-  vB = uGlow * (0.55 + 0.45 * sin(uTime * 3.0 + aSeed.x * 50.0)) * min(1.0, px * px);
+  vB = uGlow * bri * (0.55 + 0.45 * sin(uTime * 3.0 + aSeed.x * 50.0)) * min(1.0, px * px);
+  vC = vec4(col, wh);
 }`;
 const SWARM_FS = `
-varying float vB;
+varying float vB; varying vec4 vC;
 void main(){
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float r = dot(q, q);
   if (r > 1.0) discard;
   float f = 1.0 - r;
-  vec3 c = mix(vec3(1.0, 0.52, 0.14), vec3(1.0, 0.84, 0.5), f * f);
+  vec3 c = mix(vC.rgb, min(vC.rgb + vec3(0.0, 0.32, 0.36) * vC.w, 1.0), f * f);
   gl_FragColor = vec4(c * f * f * vB, 1.0);
 }`;
 
@@ -437,14 +500,14 @@ void main(){
 const FX_VS = `
 attribute vec2 aKS;     /* kind (0 glint, 1 danger, 2 torch, 3 daylight, 4 mouth), size (m) */
 attribute float aPh;
-uniform vec4 uAmp; uniform float uMouth, uTime, uScale, uPxCap;
+uniform vec4 uAmp; uniform float uMouth, uTime, uScale, uPxCap, uTorchF;
 varying vec3 vCol; varying float vKind;
 void main(){
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
   float k = aKS.x;
   float amp = k < 0.5 ? uAmp.x * (0.55 + 0.45 * sin(uTime * 2.2 + aPh * 6.0)) : k < 1.5 ? uAmp.y * (0.6 + 0.4 * sin(uTime * 3.4 + aPh)) :
-              k < 2.5 ? uAmp.z * (0.85 + 0.15 * sin(uTime * 11.0 + aPh) * sin(uTime * 4.3)) : k < 3.5 ? uAmp.w : uMouth;
+              k < 2.5 ? uAmp.z * (0.85 + 0.15 * sin(uTime * 11.0 + aPh) * sin(uTime * 4.3)) * (aKS.y > 1.0 ? uTorchF : 1.0 - 0.6 * uTorchF) : k < 3.5 ? uAmp.w : uMouth;
   vec3 col = k < 0.5 ? vec3(1.0, 0.9, 0.62) : k < 1.5 ? vec3(1.0, 0.36, 0.18) : k < 2.5 ? vec3(1.0, 0.62, 0.26) : k < 3.5 ? vec3(1.0, 0.94, 0.8) : vec3(0.62, 0.74, 1.0);
   vCol = col * amp; vKind = k;
   gl_PointSize = clamp(aKS.y * uScale / max(-mv.z, 0.05), 1.0, 900.0);
@@ -548,9 +611,10 @@ export function createCave(THREE, o) {
     uFeelA: rockU.uFeelA, uFeelB: rockU.uFeelB, uHead, uSonarC: rockU.uSonarC, uTorchP: rockU.uTorchP, uExitP: rockU.uExitP,
     uLampDir: { value: new V3(0, 0, 1) }, uMemCol: { value: new THREE.Color(0.2, 0.3, 0.95) }, uHole: { value: new V3((HOLE[0] - 300) * K, HOLE[1] * K, HOLE[2] * K) }, uFx: rockU.uFx, uSky: { value: new THREE.Vector4(skyP.x, skyP.y, skyP.z, 0) },
     uGlintC: { value: new THREE.Vector4() }, uDangerA: { value: new THREE.Vector4() }, uDangerB: { value: new THREE.Vector4() },
+    uArr: { value: new THREE.Vector4() },
   });
   const floorU = shellU(0), roofU = shellU(1);
-  roofU.uRoofCut = floorU.uRoofCut; roofU.uLampDir = floorU.uLampDir; roofU.uMemCol = floorU.uMemCol; roofU.uSky = floorU.uSky; roofU.uRim = floorU.uRim; roofU.uGlintC = floorU.uGlintC; roofU.uDangerA = floorU.uDangerA; roofU.uDangerB = floorU.uDangerB;
+  roofU.uRoofCut = floorU.uRoofCut; roofU.uLampDir = floorU.uLampDir; roofU.uMemCol = floorU.uMemCol; roofU.uSky = floorU.uSky; roofU.uRim = floorU.uRim; roofU.uGlintC = floorU.uGlintC; roofU.uDangerA = floorU.uDangerA; roofU.uDangerB = floorU.uDangerB; roofU.uArr = floorU.uArr;
   const shellMat = (u) => new THREE.ShaderMaterial({ vertexShader: SHELL_VS, fragmentShader: SHELL_FS, uniforms: u, side: THREE.DoubleSide, extensions: { derivatives: true } });
   const floorMesh = put(new THREE.Mesh(shell.floor, shellMat(floorU)));
   const roofMesh = put(new THREE.Mesh(shell.roof, shellMat(roofU)));
@@ -574,14 +638,14 @@ export function createCave(THREE, o) {
   rock.glints.forEach((g) => addFx(new V3(g[0], g[1], g[2]), 0, 0.3));
   const dangerA = W(V3, mix(108, 175, 0.45), mix(496, 462, 0.45), 1.0), dangerB = W(V3, mix(218, 175, 0.3), mix(492, 462, 0.3), 0.8);
   addFx(dangerA, 1, 0.55); addFx(dangerB, 1, 0.45);
-  const torchP = W(V3, 428, 566, 1.25);
-  addFx(torchP, 2, 0.16); addFx(torchP, 2, 0.9);
+  const torchB = W(V3, 428, 566, 0.02), flameP = W(V3, 428, 566, 2.15), emberP = W(V3, 428, 566, 0.2), torchP = flameP.clone();
+  addFx(emberP, 2, 0.22); addFx(flameP, 2, 1.05);
   const exitP = W(V3, 300, 812, 2.0);
   const fg = new THREE.BufferGeometry();
   fg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(fx.flatMap((f) => [f[0], f[1], f[2]])), 3));
   fg.setAttribute("aKS", new THREE.BufferAttribute(new Float32Array(fx.flatMap((f) => [f[3], f[4]])), 2));
   fg.setAttribute("aPh", new THREE.BufferAttribute(new Float32Array(fx.map((f) => f[5])), 1));
-  const fxU = { uTime, uScale, uPxCap, uAmp: { value: new THREE.Vector4() }, uMouth: { value: 0.5 } };
+  const fxU = { uTime, uScale, uPxCap, uAmp: { value: new THREE.Vector4() }, uMouth: { value: 0.5 }, uTorchF: { value: 0 } };
   const fxPts = put(new THREE.Points(fg, glow(FX_VS, FX_FS, fxU)));
   const eg = new THREE.BufferGeometry();
   eg.setAttribute("position", new THREE.BufferAttribute(new Float32Array([exitP.x, exitP.y, exitP.z]), 3));
@@ -609,6 +673,7 @@ export function createCave(THREE, o) {
     uTime, uScale, uPxCap, uHead, uVel: { value: new V3() }, uLean: { value: new V3() },
     uFA: { value: new V3() }, uFB: { value: new V3() }, uFC: { value: new V3() }, uFD: { value: new V3() },
     uProbe: { value: 0 }, uProbeW: { value: 0 }, uSpread: { value: 1 }, uGoal: { value: new V3() }, uGoalW: { value: 0 },
+    uTorchB: { value: torchB }, uForm: { value: 0 }, uFlick: { value: new V3() },
     uGlow: { value: 0.24 * Math.sqrt(14336 / mn) },
   };
   const swarmPts = put(new THREE.Points(sg, glow(SWARM_VS, SWARM_FS, swarmU)));
@@ -683,11 +748,12 @@ export function createCave(THREE, o) {
   let headS = S_START, camS = S_START - LAG, prevHead = null;
   const look = new V3(), lookT = new V3(), camPos = new V3(), lean = new V3(), leanT = new V3();
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, on: 0, onT: 0 };
-  let T = 0, running = false, introSet = false;
+  let T = 0, running = false, introSet = false, form = 0;
+  const flick = new V3(), flickV = new V3();
   const headAt = (s) => { const [x, y] = at(s); return W(V3, x, y, HEAD_H); };
   const feelerW = (k) => FEELERS[k].reduce((acc, v, j) => { if (j % 2 === 0) acc.push(W(V3, v, FEELERS[k][j + 1], 1.25)); return acc; }, []);
   const FW = FEELERS.map((_, k) => feelerW(k));
-  const focus = [FW[0][3], FW[1][3], FW[2][3], W(V3, 140, 494, 1.0), torchP, exitP];
+  const focus = [FW[0][3], FW[1][3], FW[2][3], W(V3, 140, 494, 1.0), W(V3, 428, 566, 1.9), exitP];
   camPos.copy(headAt(camS)).setY(headAt(camS).y + (EYE - HEAD_H));
   look.copy(headAt(headS));
 
@@ -719,8 +785,9 @@ export function createCave(THREE, o) {
     const dwell = st.mode === "dwell" ? st.t : -1, i = st.i;
 
     /* the chamber's one thing */
-    const probeOn = dwell >= 0 && i < 5;
+    const probeOn = dwell >= 0 && i < 4; /* in V the swarm is the torch, so no probe; the passage still remembers */
     const reach = probeOn ? sm(0.9, 3.0, dwell) * (1 - sm(4.6, 6.8, dwell)) : 0;
+    if (dwell >= 0 && i === 4) feel[4] = Math.max(feel[4], sm(2.0, 4.5, dwell) * 1.15);
     if (probeOn) {
       feel[i] = Math.max(feel[i], sm(0.9, 3.0, dwell) * 1.15);
       const f = FW[i];
@@ -736,20 +803,30 @@ export function createCave(THREE, o) {
     rockU.uSonarC.value.copy(headAt(STOP_S[1]));
     if (i === 3 && dwell >= 0) lit.danger = Math.max(lit.danger, sm(0.8, 2.0, dwell));
     if (i === 2 && dwell >= 0) lit.glint = Math.max(lit.glint, sm(1.0, 2.4, dwell));
-    if (i === 4 && dwell >= 0) lit.torch = Math.max(lit.torch, sm(0.9, 2.2, dwell));
+    if (i === 4 && dwell >= 0) lit.torch = Math.max(lit.torch, sm(IGNITE - 0.4, IGNITE + 0.6, dwell));
+    /* the torch: the swarm stands up as one, and lets go before it moves on */
+    const formT = i === 4 && dwell >= 0 ? sm(0.5, 2.5, dwell) * (1 - sm(6.3, 7.3, dwell)) : 0;
+    form += (formT - form) * (formT > form ? 1 : 1 - Math.exp(-dt * 5));
+    swarmU.uForm.value = form;
+    /* arriving: a ring of gold runs out across the floor */
+    const arrC = headAt(STOP_S[i]);
+    floorU.uArr.value.set(arrC.x, dwell >= 0 ? sm(0, 0.25, dwell) * (1 - sm(0.8, 2.4, dwell)) * 0.55 : 0, arrC.z, dwell >= 0 ? 1 - Math.pow(1 - clamp(dwell / 2.4, 0, 1), 2.2) : 0);
     const here = (k) => (st.i === k && st.mode === "dwell" ? 1 : 0.45);
     const exitA = i === 5 ? (dwell >= 0 ? sm(0, 2.5, dwell) * (1 - 0.55 * sm(3, 8, dwell)) : 0.3) : 0;
-    const flare = i === 4 && dwell >= 0 ? 1 + 1.3 * sm(0.9, 1.5, dwell) * Math.exp(-Math.max(dwell - 1.5, 0) * 2.2) : 1;
-    rockU.uFx.value.set(rr[0], rr[1], lit.torch * 1.2 * flare, exitA * 1.4);
+    const flare = i === 4 && dwell >= 0 ? 1 + 1.6 * sm(IGNITE - 0.2, IGNITE + 0.2, dwell) * Math.exp(-Math.max(dwell - IGNITE - 0.2, 0) * 2.0) : 1;
+    const blaze = 0.45 + 0.55 * form; /* the torch burns brightest while the swarm is it; after, a smaller flame stays */
+    rockU.uFx.value.set(rr[0], rr[1], lit.torch * 1.05 * flare * blaze, exitA * 1.4);
+    fxU.uTorchF.value = form;
+    torchP.copy(emberP).lerp(flameP, form); /* while the swarm is the torch its light is the flame; after, an ember in the cairn */
     const g3 = headAt(STOP_S[2]);
     floorU.uGlintC.value.set(g3.x, g3.y, g3.z, lit.glint * here(2) * 0.9);
     floorU.uDangerA.value.set(dangerA.x, dangerA.y, dangerA.z, lit.danger * here(3) * 0.8);
     floorU.uDangerB.value.set(dangerB.x, dangerB.y, dangerB.z, 0);
     rockU.uTorchP.value.copy(torchP); rockU.uExitP.value.copy(exitP);
-    fxU.uAmp.value.set(lit.glint * here(2) * 1.6, lit.danger * here(3) * 1.3, lit.torch * 0.9 * flare, exitA * 1.5);
+    fxU.uAmp.value.set(lit.glint * here(2) * 1.6, lit.danger * here(3) * 1.3, lit.torch * 0.3 * flare * blaze, exitA * 1.5);
     floorU.uSky.value.w = 0.55 + (i === 0 && dwell >= 0 ? 0.9 * sm(0.3, 1.8, dwell) : 0) - 0.35 * sm(STOP_S[0], STOP_S[2], headS);
-    const goalOn = dwell >= 0 && (i === 2 || i === 4) ? sm(1.2, 2.4, dwell) * (1 - sm(6.4, 7.2, dwell)) : 0;
-    swarmU.uGoal.value.copy(i === 4 ? torchP : (rock.glints[0] ? new V3(...rock.glints[0]) : headAt(STOP_S[2])));
+    const goalOn = dwell >= 0 && i === 2 ? sm(1.2, 2.4, dwell) * (1 - sm(6.4, 7.2, dwell)) : 0;
+    swarmU.uGoal.value.copy(rock.glints[0] ? new V3(...rock.glints[0]) : headAt(STOP_S[2]));
     swarmU.uGoalW.value = goalOn * 0.85;
 
     /* the swarm's centre: a little ahead of the trail point, rising and settling */
@@ -771,7 +848,7 @@ export function createCave(THREE, o) {
     camS = mix(camS, targetS, 1 - Math.exp(-dt * 2.2));
     const cp = headAt(camS); cp.y += EYE - HEAD_H;
     lookT.copy(head);
-    if (dwell >= 0 && i < 5) lookT.lerp(focus[i], (Wd / Ht < 0.8 ? 0.12 : 0.4) * sm(0.4, 2.2, dwell) * (1 - sm(5.6, 7.2, dwell)));
+    if (dwell >= 0 && i < 5) lookT.lerp(focus[i], (Wd / Ht < 0.8 ? (i === 4 ? 0.3 : 0.12) : 0.4) * sm(0.4, 2.2, dwell) * (1 - sm(5.6, 7.2, dwell)));
     ptr.x = mix(ptr.x, ptr.tx, 1 - Math.exp(-dt * 3)); ptr.y = mix(ptr.y, ptr.ty, 1 - Math.exp(-dt * 3));
     ptr.on = mix(ptr.on, ptr.onT, 1 - Math.exp(-dt * 2));
 
@@ -830,7 +907,14 @@ export function createCave(THREE, o) {
     leanT.copy(right).multiplyScalar(ptr.x * 1.1 * ptr.on * k).addScaledVector(upv, ptr.y * 0.5 * ptr.on * k);
     lean.lerp(leanT, 1 - Math.exp(-dt * 2));
     swarmU.uLean.value.copy(lean);
+
+    /* the flick: a spring that throws part of the swarm and brings it home */
+    flickV.addScaledVector(flick, -42 * dt).multiplyScalar(Math.exp(-dt * 7.5));
+    flick.addScaledVector(flickV, dt);
+    swarmU.uFlick.value.copy(flick);
+    flickR.copy(right); flickU.copy(upv);
   }
+  const flickR = new V3(1, 0, 0), flickU = new V3(0, 1, 0);
 
   /* ---------- frame-rate guard: one way, down only (sharpness, then bloom) ---------- */
   let acc = 0, frames = 0, slow = 0;
@@ -885,6 +969,14 @@ export function createCave(THREE, o) {
       for (let n = 0; n < Math.max(steps, 20); n++) update(n < steps ? 1 / 30 : 0);
     },
     pointer(x, y, on) { ptr.tx = clamp(x, -1, 1); ptr.ty = clamp(y, -1, 1); ptr.onT = on ? 1 : 0; },
+    /* a quick flick of the pointer (screen units a second): part of the swarm is thrown that way, then regathers */
+    flick(vx, vy) {
+      const v = new V3().addScaledVector(flickR, vx).addScaledVector(flickU, vy);
+      const sp = Math.min(v.length(), 12);
+      if (sp < 1e-3) return;
+      flickV.addScaledVector(v.normalize(), sp * 1.6);
+      if (flickV.length() > 22) flickV.setLength(22);
+    },
     pause(p) { st.paused = !!p; },
     resize(w, h) { Wd = w; Ht = h; dpr = Math.min(dpr, Math.max(0.6, budget())); dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6; layout(); },
     state() { return { mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, outT: st.outT, paused: st.paused }; },
