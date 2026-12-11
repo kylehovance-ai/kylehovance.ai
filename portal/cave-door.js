@@ -3,11 +3,17 @@
    are the page's own (read from the stage list beside the drawing), so the words live in one place. At the way out,
    the page's own "Start a Map with Kyle" waits, and it opens Talk to Kyle with the Map as the topic.
 
-   Loaded only on that click, with three.js. A click, →, Space or Enter goes on to the next chamber; ← goes back;
-   the numerals choose a chamber; Escape, Back or the close button leave, and the page is where it was. If anything
-   fails (no WebGL, an error, a failed download) the dialog closes and the drawing stays. Nothing is stored or sent.
+   Loaded only on that click, with three.js. The cave opens on the Map from above and dives in to the gate, where
+   the swarm waits as an arch and a card says how it works; Begin (or a numeral) opens the gate. From then on the
+   swarm moves on by itself, and only the numerals change chamber. Escape, Back or the close button leave, and the
+   page is where it was. If anything fails (no WebGL, an error, a failed download) the dialog closes and the drawing
+   stays. Nothing is stored or sent.
 
-   open({ origin: the button that opened it, at: a chamber to start in (tests), still: hold there (tests) }) */
+   Sound is on unless turned off (the card, or the speaker), made in the browser (portal/cave-sound.js). The home
+   page makes the AudioContext inside the visitor's click and hands it over (audio), so the browser lets it play.
+
+   open({ origin: the button that opened it, audio: an AudioContext made in the click, at: a chamber to start in
+   (tests), still: hold there (tests) }) */
 const here = (path) => new URL(path, import.meta.url).href;
 let active = null;
 
@@ -55,6 +61,11 @@ export async function open(o = {}) {
 <div class="cave-veil" aria-hidden="true"></div>
 <button type="button" class="cave-close" aria-label="Close and go back to the page"><span aria-hidden="true">×</span></button>
 <button type="button" class="cave-sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="spk" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="wave" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="mute" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button>
+<div class="cave-gate" hidden>
+  <p class="gate-snd"><span class="gate-snd-is">Sound is on.</span> <button type="button" class="gate-snd-btn">Turn sound off</button></p>
+  <p class="gate-how">The swarm will guide you through six chambers.<br>Choose a numeral below to move between them.</p>
+  <button type="button" class="btn btn-gold cave-begin">Begin</button>
+</div>
 <div class="cave-card">
   <p class="cave-num" aria-hidden="true"></p>
   <h2 id="cave-h" tabindex="-1"></h2>
@@ -65,6 +76,7 @@ export async function open(o = {}) {
   const $ = (s) => root.querySelector(s);
   const canvas = $(".cave-canvas"), card = $(".cave-card"), num = $(".cave-num"), h2 = $("#cave-h"), line = $(".cave-line");
   const rail = Array.from(root.querySelectorAll(".cave-rail button")), endEl = $(".cave-end");
+  const gateEl = $(".cave-gate"), beginBtn = $(".cave-begin"), gateSnd = $(".gate-snd"), gateSndIs = $(".gate-snd-is"), gateSndBtn = $(".gate-snd-btn");
   const prevFocus = d.activeElement;
   /* the way in: the drawing lifts off the page and grows to where the cave's Map will be, then gives way to it */
   let lift = null;
@@ -84,13 +96,15 @@ export async function open(o = {}) {
     }
   }
   if (lift) root.appendChild(lift);
+  root.classList.add("is-gate");
   d.body.appendChild(root);
   if (lift) requestAnimationFrame(() => requestAnimationFrame(() => lift.classList.add("is-lifting")));
   d.documentElement.classList.add("cave-open");
   requestAnimationFrame(() => root.classList.add("is-open"));
 
-  let cave = null, closed = false, shown = -1, finaleShown = false, raf = 0, snd = null, sndCtx = null, sndOn = false, lastFlick = 0;
-  let caveMod = null;
+  const AC = win.AudioContext || win.webkitAudioContext;
+  let cave = null, closed = false, shown = -1, finaleShown = false, raf = 0, snd = null, sndCtx = o.audio || null, sndOn = !!AC, lastFlick = 0;
+  let caveMod = null, sndMod = null, begun = o.at != null;
   if (!o.fromHistory) win.history.pushState({ cave: true }, "");
 
   function showStage(i) {
@@ -108,6 +122,7 @@ export async function open(o = {}) {
   }
   function onStage(i, kind) {
     if (snd) snd.stage(i, kind);
+    if (kind === "gate") { if (!begun) showGate(); return; }
     if (kind === "dwell") showStage(i);
     else { card.classList.remove("is-in"); shown = -1; rail.forEach((b, k) => b.classList.toggle("is-past", k < i)); }
   }
@@ -132,7 +147,7 @@ export async function open(o = {}) {
     win.removeEventListener("keydown", onKey, true);
     win.removeEventListener("resize", onResize);
     d.removeEventListener("visibilitychange", onVis);
-    if (snd) snd.dispose(); else if (sndCtx && sndCtx.close) sndCtx.close().catch(() => {});
+    if (snd) snd.dispose(); else if (sndCtx && sndCtx.close) try { sndCtx.close().catch(() => {}); } catch (e) {}
     root.classList.remove("is-open");
     d.documentElement.classList.remove("cave-open");
     setTimeout(() => { if (cave) { try { cave.dispose(); } catch (e) {} cave = null; } root.remove(); }, 450);
@@ -145,14 +160,10 @@ export async function open(o = {}) {
 
   function onKey(ev) {
     if (closed) return;
-    const k = ev.key, onBtn = ev.target && ev.target.closest && ev.target.closest("button, a");
+    const k = ev.key;
     if (k === "Escape") { ev.preventDefault(); close(); return; }
     if (!cave) return;
-    if (k === "ArrowRight" || k === "PageDown" || ((k === " " || k === "Enter") && !onBtn)) { ev.preventDefault(); cave.next(); }
-    else if (k === "ArrowLeft" || k === "PageUp") { ev.preventDefault(); cave.prev(); }
-    else if (k === "Home") { ev.preventDefault(); cave.go(0); }
-    else if (k === "End") { ev.preventDefault(); cave.go(5); }
-    else if (k === "Tab") { /* keep focus inside the dialog */
+    if (k === "Tab") { /* keep focus inside the dialog; the chambers change only from the numerals */
       const f = Array.from(root.querySelectorAll("button, a[href]")).filter((e) => !e.closest("[hidden]"));
       if (!f.length) return;
       const first = f[0], lastEl = f[f.length - 1];
@@ -167,30 +178,57 @@ export async function open(o = {}) {
   win.addEventListener("resize", onResize);
   d.addEventListener("visibilitychange", onVis);
   $(".cave-close").addEventListener("click", close);
-  rail.forEach((b) => b.addEventListener("click", () => cave && cave.go(+b.dataset.i)));
-  /* sound: off until asked for; made in the browser (portal/cave-sound.js, fetched only now), nothing remembered */
+  rail.forEach((b) => b.addEventListener("click", () => { if (!cave) return; if (!begun) begin(+b.dataset.i); else cave.go(+b.dataset.i); }));
+
+  /* the gate: the card waits under the arch until Begin (or a numeral) */
+  function showGate() {
+    gateEl.hidden = false;
+    requestAnimationFrame(() => { gateEl.classList.add("is-in"); try { beginBtn.focus({ preventScroll: true }); } catch (e) {} });
+  }
+  function begin(j) {
+    if (begun || !cave) return;
+    begun = true;
+    wake(); /* inside the click: the browser lets the sound play */
+    if (snd) snd.open();
+    gateEl.classList.remove("is-in"); root.classList.remove("is-gate");
+    setTimeout(() => { gateEl.hidden = true; }, 700);
+    cave.begin(j || 0);
+    h2.focus({ preventScroll: true });
+  }
+  beginBtn.addEventListener("click", () => begin(0));
+
+  /* sound: on unless turned off; made in the browser (portal/cave-sound.js, fetched with the cave), nothing remembered */
   const sndBtn = $(".cave-sound");
-  sndBtn.addEventListener("click", () => {
-    sndOn = !sndOn;
+  function makeSound() {
+    if (snd || !sndMod || !sndCtx || closed) return;
+    snd = sndMod.createSound(sndCtx, { DWELL: caveMod.DWELL, IGNITE: caveMod.IGNITE });
+    const st = cave ? cave.state() : null;
+    if (st && st.gate) snd.stage(-1, "gate");
+    else if (st && st.mode !== "intro") snd.stage(st.i, st.mode, st.mode === "dwell" ? st.p * caveMod.DWELL : 0);
+    snd.level(sndOn);
+    if (!sndOn) sndCtx.suspend().catch(() => {});
+  }
+  function wake() { /* make or wake the context; call from a click */
+    if (!AC || !sndOn) return;
+    try { if (!sndCtx) sndCtx = new AC(); sndCtx.resume().catch(() => {}); } catch (e) { return; }
+    makeSound();
+  }
+  function setSound(on) {
+    sndOn = !!on;
     sndBtn.setAttribute("aria-pressed", String(sndOn));
-    if (sndOn) {
-      if (!sndCtx) {
-        const AC = win.AudioContext || win.webkitAudioContext;
-        if (!AC) { sndOn = false; sndBtn.setAttribute("aria-pressed", "false"); sndBtn.hidden = true; return; }
-        sndCtx = new AC(); /* made inside the tap, so the browser lets it play */
-        import(here("./cave-sound.js")).then((m) => {
-          if (closed) return;
-          snd = m.createSound(sndCtx, { DWELL: caveMod.DWELL, IGNITE: caveMod.IGNITE });
-          if (cave) { const st = cave.state(); snd.stage(st.i, st.mode, st.mode === "dwell" ? st.p * caveMod.DWELL : 0); }
-          if (sndOn) snd.level(true); else sndCtx.suspend().catch(() => {});
-        }).catch(() => { sndBtn.hidden = true; });
-      } else if (snd) { snd.level(true); }
-      sndCtx.resume().catch(() => {});
-    } else if (snd) {
+    gateSndIs.textContent = sndOn ? "Sound is on." : "Sound is off.";
+    gateSndBtn.textContent = sndOn ? "Turn sound off" : "Turn sound on";
+    if (sndOn) { wake(); if (snd) snd.level(true); }
+    else if (snd) {
       snd.level(false);
-      setTimeout(() => { if (!sndOn && sndCtx.state === "running") sndCtx.suspend().catch(() => {}); }, 400);
+      setTimeout(() => { if (!sndOn && sndCtx && sndCtx.state === "running") sndCtx.suspend().catch(() => {}); }, 400);
     }
-  });
+  }
+  function noSound() { sndOn = false; sndBtn.hidden = true; gateSnd.hidden = true; }
+  if (!AC) noSound();
+  sndBtn.setAttribute("aria-pressed", String(sndOn));
+  sndBtn.addEventListener("click", () => setSound(!sndOn));
+  gateSndBtn.addEventListener("click", () => setSound(!sndOn));
   /* the lantern follows the pointer; on touch, only while a finger is down */
   /* and a quick flick throws part of the swarm, which gathers again */
   let px = 0, py = 0, pT = 0, vx = 0, vy = 0;
@@ -212,7 +250,6 @@ export async function open(o = {}) {
   canvas.addEventListener("pointerdown", (ev) => pt(ev, true));
   canvas.addEventListener("pointerleave", (ev) => pt(ev, false));
   canvas.addEventListener("pointerup", (ev) => { if (ev.pointerType !== "mouse") pt(ev, false); });
-  canvas.addEventListener("click", (ev) => { if (cave && cave.state().finale <= 0 && ev.timeStamp / 1000 - lastFlick > 0.4) cave.next(); });
   /* the way out: the page's own Map button, which opens Talk to Kyle about the Map */
   endEl.addEventListener("click", (ev) => {
     const a = ev.target.closest && ev.target.closest("a[data-portal]");
@@ -231,16 +268,19 @@ export async function open(o = {}) {
   h2.focus({ preventScroll: true });
 
   try {
-    const [THREE, mod] = await Promise.all([import(here("../vendor/three.module.min.js")), import(here("./cave.js"))]);
+    const [THREE, mod, sm] = await Promise.all([import(here("../vendor/three.module.min.js")), import(here("./cave.js")),
+      AC ? import(here("./cave-sound.js")).catch(() => null) : null]);
     if (closed) return active;
-    caveMod = mod;
+    caveMod = mod; sndMod = sm;
+    if (AC && !sm) noSound();
     const w = root.clientWidth || win.innerWidth, h = root.clientHeight || win.innerHeight;
     cave = mod.createCave(THREE, { canvas, width: w, height: h, dpr: win.devicePixelRatio || 1, onStage, onFail: fail });
     win.__cave = cave;
     if (o.at != null) cave.jump(o.at, o.t || 0);
     if (o.still) cave.pause(true);
     cave.start();
-    if (o.at != null) onStage(o.at, "dwell");
+    if (o.at != null) { root.classList.remove("is-gate"); onStage(o.at, "dwell"); }
+    makeSound(); /* audible now if the home page's click made the context; else from Begin */
     requestAnimationFrame(() => root.classList.add("is-live"));
     if (lift) setTimeout(() => lift.classList.add("is-gone"), 700);
     win.__caveReady = true;

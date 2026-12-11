@@ -7,9 +7,8 @@ html.cave-open { overflow: hidden; }
   font-family: var(--sans, system-ui, sans-serif);
 }
 .cave-dlg.is-open { opacity: 1; }
-.cave-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; opacity: 0; transition: opacity 1.4s ease; }
+.cave-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.4s ease; }
 .cave-dlg.is-live .cave-canvas { opacity: 1; }
-.cave-dlg.is-out .cave-canvas { cursor: default; }
 .cave-veil {
   position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 120% 90% at 50% 45%, transparent 55%, rgb(3 5 12 / 0.55) 100%);
@@ -53,6 +52,25 @@ html.cave-open { overflow: hidden; }
 }
 .cave-line { margin: 0.7rem 0 0; font-size: clamp(0.98rem, 1.5vw, 1.1rem); line-height: 1.6; color: var(--cream-dim, rgb(243 230 200 / 0.8)); }
 
+/* the gate: before the walk, a card under the swarm's arch says how it works, and waits for Begin */
+.cave-gate {
+  position: absolute; z-index: 3; left: 50%; bottom: clamp(5.5rem, 13vh, 8.5rem); width: min(27rem, calc(100% - 2.5rem));
+  text-align: center; opacity: 0; transform: translate(-50%, 12px);
+  transition: opacity 0.8s ease, transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  text-shadow: 0 1px 18px rgb(3 5 12 / 0.95), 0 0 2px rgb(3 5 12 / 0.8);
+}
+.cave-gate.is-in { opacity: 1; transform: translate(-50%, 0); }
+.cave-gate p { margin: 0 0 0.6rem; font-size: clamp(0.98rem, 1.5vw, 1.08rem); line-height: 1.6; color: var(--cream-dim, rgb(243 230 200 / 0.8)); }
+.cave-gate .gate-snd { font-family: var(--serif, Georgia, serif); font-style: italic; font-size: 1.12rem; color: var(--gold-hot, #f3c97a); }
+.gate-snd-btn {
+  margin-left: 0.4rem; padding: 0.15rem 0; background: none; border: 0; border-bottom: 1px solid var(--line-strong, rgb(224 180 90 / 0.45));
+  color: var(--cream, #f3e6c8); font: inherit; font-style: normal; font-family: var(--sans, system-ui, sans-serif); font-size: 0.92rem; cursor: pointer;
+}
+.gate-snd-btn:hover { border-color: var(--gold-hot, #f3c97a); }
+.cave-gate .cave-begin { margin-top: 0.9rem; min-width: 10rem; }
+.cave-dlg.is-gate .cave-card { opacity: 0; }
+.cave-dlg.is-gate .cave-rail { opacity: 0.6; }
+
 /* the six numerals: where you are, and how long the swarm will stay */
 .cave-rail {
   position: absolute; left: 50%; bottom: max(1.5rem, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2;
@@ -90,9 +108,10 @@ html.cave-open { overflow: hidden; }
   .cave-end.is-in { transform: translate(-50%, 0); }
   .cave-end .cta-stack { align-items: center; }
   .cave-card { bottom: 5.25rem; }
+  .cave-gate { bottom: 5.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cave-dlg, .cave-canvas, .cave-card, .cave-end { transition-duration: 0.01s; }
+  .cave-dlg, .cave-canvas, .cave-card, .cave-end, .cave-gate { transition-duration: 0.01s; }
 }
 
 /* the way in: the page's drawing lifts off and grows to the cave's Map, then gives way to it */

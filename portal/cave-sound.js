@@ -2,18 +2,21 @@
    when the visitor turns sound on (portal/cave-door.js), on the AudioContext that tap created.
 
    Under everything, a low tone (two quiet notes a fifth apart) and the cave's air (noise through a slow, wandering
-   band). Arriving in a chamber, one soft bell, its pitch the chamber's own. Then the chamber's one thing:
+   band). At the gate, eight small bells as the arch's lights come on, over a low D; Begin opens it with a rush of
+   air. The theme: six notes (A D E F A D), and arriving in each chamber the bells play it as far as that chamber, so
+   it grows by a note each time and is whole at the way out. When the swarm's shape lands, a soft chord holds under
+   it. Then the chamber's one thing:
      I    light falling in: a high shimmer
-     II   the sonar: two pings and their echoes
-     III  glints: small high bells, here and there
-     IV   danger: a low, uneasy beat, in time with the red light
+     II   the sonar: two pings and their echoes; the network's chord (B-flat)
+     III  the lights: small high bells; the crystal's chord (F)
+     IV   danger: a low, uneasy beat, in time with the red lights, over a chord that does not resolve (A sus)
      V    the torch: the swarm rising (bells climbing), then it catches (a rush and a thump), and it burns (a roar
-          and crackle) until the swarm lets go
-     VI   the way out: a wide chord opens as the eye rises
+          and crackle) until the swarm lets go; its chord (C)
+     VI   the way out: the theme whole, a wide D major opening as the eye rises, and bells as the swarm lifts off
    Every chamber's sounds stop when the swarm moves on. Off, the context is suspended, so it costs nothing.
 
    createSound(ctx, { DWELL, IGNITE }) works on any BaseAudioContext (an OfflineAudioContext renders it for tests)
-   and returns { stage(i, kind, at), level(on), pause(p), dispose() }. */
+   and returns { stage(i, kind, at), open(), level(on), pause(p), dispose() }; stage(-1, "gate") is the gate. */
 export function createSound(ctx, o) {
   const IGNITE = o.IGNITE, sr = ctx.sampleRate;
   const now = () => ctx.currentTime;
@@ -63,8 +66,21 @@ export function createSound(ctx, o) {
       s.start(t); s.stop(t + dec + 0.05);
     });
   }
-  const NOTE = [293.66, 349.23, 440, 196, 392, 587.33];
+  const THEME = [220, 293.66, 329.63, 349.23, 440, 587.33];
   const HIGH = [1174.7, 1396.9, 1568, 1760, 2093, 2349.3];
+  const CHORD = [null, [116.54, 174.61, 220, 293.66], [174.61, 261.63, 329.63, 392], [110, 164.81, 293.66], [130.81, 196, 329.63, 523.25]];
+  /* a soft chord, a to b (seconds on the context's clock) */
+  function pad(g, a, b, notes, amp) {
+    const lp = ctx.createBiquadFilter(), e = ctx.createGain(), w = ctx.createGain();
+    lp.type = "lowpass"; lp.frequency.value = 1100; w.gain.value = 0.3;
+    e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(1, a + 1.4); e.gain.setValueAtTime(1, Math.max(a + 1.4, b - 0.9)); e.gain.linearRampToValueAtTime(0, b);
+    lp.connect(e); e.connect(g); e.connect(w); w.connect(send);
+    notes.forEach((f, k) => {
+      const s = ctx.createOscillator(), v = ctx.createGain();
+      s.type = "triangle"; s.frequency.value = f; s.detune.value = k % 2 ? 4 : -4; v.gain.value = amp || 0.012;
+      s.connect(v); v.connect(lp); s.start(a); s.stop(b + 0.05);
+    });
+  }
 
   /* each chamber's sounds live in their own group, faded and dropped when the swarm moves on */
   let group = null;
@@ -72,17 +88,40 @@ export function createSound(ctx, o) {
     if (!group) return;
     const g = group; group = null;
     g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.5);
+    (g.src || []).forEach((x) => { try { x.stop(t + 0.6); } catch (e) {} }); /* the ones that would hold for ever */
     setTimeout(() => { try { g.disconnect(); } catch (e) {} }, 900);
   }
 
+  /* the gate: eight small bells as the arch's lights come on, over a low D that holds until it opens */
+  function gate() {
+    const t = now();
+    drop(t);
+    const g = ctx.createGain(); g.gain.value = 1; g.connect(bus); group = g;
+    [587.33, 698.46, 783.99, 880, 1046.5, 1174.7, 1396.9, 1568].forEach((f, k) => bell(g, t + 0.2 + k * 0.28, f, 0.014 + k * 0.001, 0.45));
+    const s = ctx.createOscillator(), e = ctx.createGain(); s.frequency.value = 73.42;
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.05, t + 3);
+    s.connect(e); e.connect(g); s.start(t); g.src = [s];
+  }
+  /* Begin: the gate opens with a rush of air rising, and the low D swells and lets go */
+  function open() {
+    const t = now(), n = noiseSrc(t), bp = ctx.createBiquadFilter(), e = ctx.createGain();
+    bp.type = "bandpass"; bp.Q.value = 1.2; bp.frequency.setValueAtTime(260, t); bp.frequency.exponentialRampToValueAtTime(2400, t + 1.3);
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.16, t + 0.5); e.gain.exponentialRampToValueAtTime(0.002, t + 2.2);
+    n.connect(bp); bp.connect(e); e.connect(bus); e.connect(send); n.stop(t + 2.3);
+    bell(bus, t + 0.15, 146.83, 0.05, 0.4);
+  }
+
   function stage(i, kind, at) {
+    if (kind === "gate") { gate(); return; }
     const t = now();
     drop(t);
     airG.gain.setTargetAtTime(kind === "travel" ? 0.08 : 0.05, t, 0.6);
     if (kind !== "dwell") return;
     const g = ctx.createGain(); g.gain.value = 1; g.connect(bus); group = g;
     const off = at || 0, T = (s) => t + s - off, live = (s) => s >= off; /* joining part-way through: skip what has passed */
-    if (live(0.05)) bell(g, T(0.05), NOTE[i], 0.07, 0.35);
+    for (let n = 0; n <= i; n++) { const s0 = 0.05 + n * 0.3; if (live(s0)) bell(g, T(s0), THEME[n], n === i ? 0.07 : 0.045, 0.35); }
+    const P = [0, 2.6, 3.4, 1.5, IGNITE + 0.2][i]; /* when the shape lands, its chord */
+    if (CHORD[i] && P >= off) pad(g, T(P), T(7.3), CHORD[i], i === 3 ? 0.016 : 0.012);
 
     if (i === 0 && live(0.3)) { /* light falling in */
       [1174.7, 1760].forEach((f, k) => {
@@ -143,10 +182,11 @@ export function createSound(ctx, o) {
       lp.type = "lowpass"; lp.frequency.setValueAtTime(380, T(s0)); lp.frequency.exponentialRampToValueAtTime(2600, T(Math.max(8, s0 + 0.5)));
       e.gain.setValueAtTime(0, T(s0)); e.gain.linearRampToValueAtTime(1, T(Math.max(6, s0 + 0.5)));
       lp.connect(e); e.connect(g); e.connect(send);
-      [[146.83, 0.03], [220, 0.026], [293.66, 0.022], [440, 0.016], [659.25, 0.01]].forEach(([f, a], k) => {
+      [[146.83, 0.03], [220, 0.026], [293.66, 0.022], [369.99, 0.016], [440, 0.014], [659.25, 0.009]].forEach(([f, a], k) => {
         const s = ctx.createOscillator(), sg = ctx.createGain(); s.type = k % 2 ? "triangle" : "sine"; s.frequency.value = f; s.detune.value = (k - 2) * 3;
-        sg.gain.value = a; s.connect(sg); sg.connect(lp); s.start(T(s0));
+        sg.gain.value = a; s.connect(sg); sg.connect(lp); s.start(T(s0)); (g.src = g.src || []).push(s);
       });
+      for (let k = 0; k < 10; k++) { const s1 = 6.0 + k * 0.16; if (live(s1)) bell(g, T(s1), HIGH[k % 6] * (k > 5 ? 2 : 1), 0.012, 0.5); } /* the swarm lifts off */
     }
   }
 
@@ -162,5 +202,5 @@ export function createSound(ctx, o) {
     level(false);
     setTimeout(() => { try { if (ctx.close) ctx.close(); } catch (e) {} }, 350);
   }
-  return { stage, level, pause, dispose, master };
+  return { stage, open, level, pause, dispose, master };
 }

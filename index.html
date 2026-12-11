@@ -3032,9 +3032,11 @@
             document.head.appendChild(l);
           });
         };
-        const go = (opts) => { import("./portal/cave-door.js").then((m) => m.open(Object.assign({ origin: btn }, opts))).catch(() => {}); };
-        btn.addEventListener("click", () => go({}));
-        stack.querySelector(".cave").addEventListener("click", () => go({}));
+        const go = (opts) => { import("./portal/cave-door.js").then((m) => m.open(Object.assign({ origin: btn }, opts))).catch(() => { if (opts.audio) opts.audio.close(); }); };
+        /* the cave's sound starts on: its AudioContext is made here, inside the click, so the browser lets it play */
+        const enter = () => { let audio = null; try { const A = window.AudioContext || window.webkitAudioContext; if (A) { audio = new A(); audio.resume().catch(() => {}); } } catch (e) {} go({ audio }); };
+        btn.addEventListener("click", enter);
+        stack.querySelector(".cave").addEventListener("click", enter);
         [btn, stack].forEach((el) => { el.addEventListener("pointerenter", warmUp, { passive: true }); el.addEventListener("focusin", warmUp); });
         const m = /[?&]cave=(\d)/.exec(location.search);
         if (m) { const n = +m[1], tm = /[?&]t=([\d.]+)/.exec(location.search); go(n > 1 ? { at: n - 1, t: tm ? +tm[1] : 2.5, still: /[?&]still=1\b/.test(location.search) } : {}); }

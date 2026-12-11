@@ -3,9 +3,12 @@
    and the side passages where its feelers reach. The gold swarm goes first. Where it passes, the walls light up, and
    they stay lit in cool blue: the memory it leaves behind, like the slime mold's. Ahead is dark.
 
-   The visitor is carried, never steered. The swarm stops in each chamber for a few seconds (a timer the page shows),
-   does that chamber's one thing (light falling in, a sonar sweep down a side passage, glints in the rock, two marks
-   of danger, a torch, the daylight of the way out), then moves on. The pointer is a lantern: it lights the rock near
+   The visitor is carried, never steered. At the way in the swarm waits as an arch across the passage (the gate),
+   until Begin opens it and the eye passes through. Then it stops in each chamber for a few seconds (a timer the page
+   shows), becomes that chamber's object, does its one thing, and lets go before it moves on: I light falling in;
+   II a network traced on the walls, lit by two sonar pings; III five lights, ranked, the brightest opening into the
+   Genome crystal (portal/crystal.js's form); IV a line of posts across a side passage, red lights on the beat; V a
+   torch; VI the swarm lays itself along the whole route it walked, then lifts off it as a murmuration over the Map. The pointer is a lantern: it lights the rock near
    it, the swarm leans toward it, and the view turns a little to follow. At the way out the eye rises through the rock
    until the whole cave lies below, and the path it walked is the Map.
 
@@ -25,6 +28,8 @@ const LAG = 62;          /* how far (drawing units) the eye follows behind the s
 export const DWELL = 7.5; /* seconds in each chamber */
 export const IGNITE = 1.8; /* seconds into chamber V when the swarm's torch catches (the sound keeps time with it) */
 const STOPS = 6;
+const GATE_S = 168;      /* the gate stands here, in the narrow way in, under the edge of the skylight */
+const GATE_LAG = 52;     /* how far back the eye waits from it */
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -390,10 +395,43 @@ void main(){
 
 const SWARM_VS = `
 attribute vec4 aSeed;
-uniform vec3 uHead, uVel, uLean, uFA, uFB, uFC, uFD, uGoal, uTorchB, uFlick;
-uniform float uTime, uScale, uPxCap, uProbe, uProbeW, uSpread, uGoalW, uGlow, uForm;
+attribute vec4 aRoute;  /* the mote's own place on the route (world) and how far along it (0 mouth, 1 way out) */
+uniform vec3 uHead, uVel, uLean, uFA, uFB, uFC, uFD, uShapeB, uShapeR, uFlick, uSonarC, uMapC;
+uniform vec4 uFx;
+uniform vec3 uNode[8]; uniform vec3 uEA[10]; uniform vec3 uEB[10];
+uniform float uTime, uScale, uPxCap, uProbe, uProbeW, uSpread, uGlow, uShape, uForm, uForm2, uPulse, uShapeS, uSz;
 varying float vB; varying vec4 vC;
 vec3 bez(float t){ float u = 1.0 - t; return u*u*u*uFA + 3.0*u*u*t*uFB + 3.0*u*t*t*uFC + t*t*t*uFD; }
+/* the Genome crystal's shell, as portal/crystal.js draws it: apexes at 1.2, four rings of eight, 96 edges */
+vec3 ringV(float l, float k){
+  float y = l < 0.5 ? 0.74 : l < 1.5 ? 0.22 : l < 2.5 ? -0.22 : -0.74;
+  float r = (l < 0.5 || l > 2.5) ? 0.5 : 0.95;
+  float a = (mod(l, 2.0) > 0.5 ? 0.3927 : 0.0) + k * 0.7854;
+  return vec3(r * cos(a), y, r * sin(a));
+}
+vec3 crystal(float e, float t){
+  vec3 A, B;
+  if (e < 32.0) { float l = floor(e / 8.0), k = mod(e, 8.0); A = ringV(l, k); B = ringV(l, k + 1.0); }
+  else if (e < 48.0) { float j = e - 32.0; A = vec3(0.0, j < 8.0 ? 1.2 : -1.2, 0.0); B = ringV(j < 8.0 ? 0.0 : 3.0, mod(j, 8.0)); }
+  else {
+    float j = e - 48.0, b = floor(j / 16.0), m = mod(j, 16.0), k = floor(m / 2.0);
+    A = ringV(b < 0.5 ? 0.0 : 2.0, k + mod(m, 2.0)); B = ringV(b < 1.5 ? 1.0 : 3.0, k);
+  }
+  return mix(A, B, t);
+}
+/* a murmuration over the Map: a sheet that wanders, stretches, folds and turns, with a wave running through it */
+vec3 murm(float u1, float u2, float u3){
+  float t = uTime * 0.22;
+  vec3 c = uMapC + vec3(6.0 * sin(t * 0.9), 7.5 + 1.5 * sin(t * 1.3), 11.0 * sin(t * 0.7 + 1.0));
+  float a = u1 * 6.2831, r = sqrt(u2);
+  vec2 d = vec2(cos(a), sin(a)) * r;
+  d.x += 0.16 * sin(d.x * 5.0 - uTime * 1.7);
+  float sx = 10.0 + 4.0 * sin(t * 1.7), sz = 4.0 + 2.2 * sin(t * 1.3 + 2.0), bend = 0.9 * sin(t * 1.1 + 0.5);
+  vec3 l = vec3(d.x * sx, 1.5 * sin(d.x * 2.4 + uTime * 0.6) + 0.8 * sin(d.y * 3.1 - uTime * 0.8) + (u3 - 0.5) * 1.2, d.y * sz);
+  l.z += bend * d.x * d.x * sx * 0.5; /* the sheet bends as it turns */
+  float ang = t * 1.2 + 0.7 * sin(t * 0.8), ca = cos(ang), sa = sin(ang);
+  return c + vec3(ca * l.x - sa * l.z, l.y, sa * l.x + ca * l.z);
+}
 void main(){
   float dir = aSeed.y < 0.5 ? -1.0 : 1.0;
   float a = aSeed.x * 6.2831 + uTime * (0.22 + 0.5 * aSeed.w) * dir;
@@ -411,17 +449,114 @@ void main(){
   float reach = uProbe * (0.5 + 0.5 * aSeed.x);
   vec3 pp = bez(reach) + (0.18 + 0.4 * aSeed.y) * vec3(sin(uTime * 2.0 + aSeed.x * 40.0), 0.6 * sin(uTime * 1.7 + aSeed.y * 40.0), cos(uTime * 2.3 + aSeed.z * 40.0));
   p = mix(p, pp, pm * uProbeW);
-  float gm = step(0.16, aSeed.w) * step(aSeed.w, 0.42);
-  vec3 gp = uGoal + normalize(off + 1e-3) * (0.35 + 0.5 * aSeed.z);
-  p = mix(p, gp, gm * uGoalW);
   vec3 col = vec3(1.0, 0.52, 0.14);
   float bri = 1.0, sz = 1.0, wh = 1.0;
-  /* the torch (chamber V): the swarm stands up as a torch, foot first, then the handle, the eight-ribbed cage,
-     and the flame catches; each mote has one place in it, and a flame mote rises, cools and is born again */
+  /* the swarm's shapes, one at a time: each mote has one place in each, and goes to it in its own time (delay) */
   if (uForm > 0.001) {
     float role = fract(aSeed.x * 7.13 + aSeed.w * 3.71 + aSeed.z * 1.37);
     float u1 = fract(aSeed.y * 13.7 + aSeed.z * 5.3), u2 = fract(aSeed.z * 17.3 + aSeed.x * 3.1), u3 = fract(aSeed.w * 11.1 + aSeed.y * 2.3);
-    vec3 q; vec3 tc; float tb, ts = 1.0, delay, tw = 0.8;
+    vec3 q = vec3(0.0), tc = col; float tb = 1.0, ts = 1.0, delay = 0.0, tw = 0.8, own = 0.0, f = -1.0;
+    /* own 0: q is in the shape's frame (across, up, along); 1: q is a place in the world; 2: q is where the mote is */
+    if (uShape < 1.5) {           /* the gate at the way in: an arch with eight lights, its doorway veiled, that opens */
+      float Ra = 0.95 * uShapeS, Hp = 1.35, tot = 2.0 * Hp + 3.1416 * Ra;
+      if (role < 0.6) {
+        float s = role < 0.5 ? u1 * tot : role < 0.56 ? (floor(u3 * 8.0) + 0.5) / 8.0 * tot : fract(u1 + uTime * 0.07 * (u2 < 0.5 ? 1.0 : -1.0)) * tot;
+        vec2 c, n;
+        if (s < Hp) { c = vec2(-Ra, s); n = vec2(-1.0, 0.0); }
+        else if (s < Hp + 3.1416 * Ra) { float th = 3.1416 - (s - Hp) / Ra; n = vec2(cos(th), sin(th)); c = vec2(0.0, Hp) + n * Ra; }
+        else { c = vec2(Ra, tot - s); n = vec2(1.0, 0.0); }
+        float th2 = u2 * 6.2831, rr = (role < 0.5 ? 0.05 : role < 0.56 ? 0.075 : 0.025) * sqrt(fract(u1 * 9.1 + u3 * 3.7));
+        if (role >= 0.5 && role < 0.56) { float ph = acos(2.0 * fract(u1 * 5.7 + u2 * 1.3) - 1.0); q = vec3(c + vec2(sin(ph) * cos(th2), cos(ph)) * rr, sin(ph) * sin(th2) * rr); }
+        else q = vec3(c + n * cos(th2) * rr, sin(th2) * rr);
+        float hk = c.y / (Hp + Ra);
+        float run = exp(-pow((hk - uForm2 * 1.3) * 4.0, 2.0)) * smoothstep(0.0, 0.05, uForm2) * (1.0 - smoothstep(0.7, 1.0, uForm2));
+        tc = vec3(1.0, 0.7, 0.3); tb = (role < 0.5 ? 0.85 : role < 0.56 ? 1.8 : 1.3) + 2.2 * run; tw = role < 0.5 ? 0.4 : 0.75;
+        ts = role >= 0.5 && role < 0.56 ? 1.3 : 1.0; delay = 0.6 * hk;
+      } else {
+        float x = (u1 * 2.0 - 1.0) * Ra * 0.9, ym = Hp + sqrt(max(Ra * Ra - x * x, 0.0)), y = 0.03 + u2 * ym * 0.95;
+        float o = clamp(uForm2 * 1.6 - (1.0 - abs(x) / Ra) * 0.6, 0.0, 1.0); o = o * o * (3.0 - 2.0 * o);
+        x += sign(x) * o * (Ra - abs(x)) * 0.95;
+        q = vec3(x, y + 0.04 * sin(uTime * 0.8 + u3 * 30.0), 0.04 * sin(uTime * 1.3 + u1 * 40.0));
+        float band = pow(0.5 + 0.5 * sin(x * 4.0 + y * 2.5 - uTime * 1.6), 4.0);
+        tc = mix(vec3(0.72, 0.6, 0.46), vec3(1.0, 0.82, 0.5), band); tb = (0.2 + 0.6 * band) * (1.0 - 0.7 * o); tw = 0.6; ts = 0.85;
+        delay = 0.75 + 0.25 * u2;
+      }
+    } else if (uShape < 2.5) {    /* feel the walls: eight lights on the rock, and lines between them where the work flows */
+      own = 1.0;
+      if (role < 0.16) {          /* each system a small ring of light, facing the eye */
+        float k = floor(u3 * 8.0), th = u2 * 6.2831, rr = 0.1 + 0.012 * sin(u1 * 40.0);
+        q = uNode[int(k)] + (uShapeR * cos(th) + vec3(0.0, sin(th), 0.0)) * rr + 0.01 * vec3(sin(u1 * 61.0), sin(u1 * 47.0), cos(u1 * 53.0));
+        tc = vec3(1.0, 0.76, 0.38); tb = 1.1; tw = 0.55; delay = 0.08 * k;
+      } else {                    /* the flows between them: a fine line, and light carried along it */
+        float k = floor(u3 * 10.0), pk = step(0.8, role);
+        vec3 a = uEA[int(k)], b = uEB[int(k)], m = (a + b) * 0.5;
+        vec3 cc = m + (vec3(uShapeB.x, m.y, uShapeB.z) - m) * 0.12;
+        float t = pk > 0.5 ? fract(uTime * (0.2 + 0.1 * u1) + u2) : u1;
+        t = 0.06 + 0.88 * t; /* the line leaves each ring at its edge */
+        q = mix(mix(a, cc, t), mix(cc, b, t), t) + 0.008 * vec3(sin(u2 * 91.0), sin(u2 * 57.0), cos(u2 * 73.0));
+        tc = pk > 0.5 ? vec3(1.0, 0.88, 0.62) : vec3(0.98, 0.64, 0.27);
+        tb = pk > 0.5 ? 2.4 * sin(3.1416 * t) : 0.9; tw = pk > 0.5 ? 0.85 : 0.35; ts = pk > 0.5 ? 1.0 : 0.7;
+        delay = 0.3 + 0.7 * (pk > 0.5 ? 1.0 : t);
+      }
+      float sr = length(q - uSonarC) - uFx.x;
+      tb *= 1.0 + 6.0 * uFx.y * exp(-sr * sr * 3.0); /* the pings light it as they pass */
+    } else if (uShape < 3.5) {    /* find the light: five lights, ranked; the brightest opens into the Genome crystal */
+      float rk = role < 0.45 ? 0.0 : role < 0.67 ? 1.0 : role < 0.82 ? 2.0 : role < 0.92 ? 3.0 : 4.0;
+      vec3 row = vec3((1.1 - 0.55 * rk) * uShapeS, 1.75 - 0.12 * rk, 0.0);
+      vec3 row2 = vec3((0.9 - 0.6 * (rk - 1.0)) * uShapeS, 1.0 - 0.05 * rk, 0.0);
+      float rad = mix(0.24, 0.07, rk / 4.0), rb = mix(1.6, 0.4, rk / 4.0);
+      float th = u2 * 6.2831 + uTime * (0.6 + 0.3 * u3), ph = acos(2.0 * u1 - 1.0), rr = rad * pow(fract(u3 * 7.7 + u1 * 3.1), 0.45);
+      vec3 orb = vec3(sin(ph) * cos(th), cos(ph), sin(ph) * sin(th)) * rr;
+      if (rk < 0.5) {
+        float heart = step(0.88, u3), yaw = uTime * 0.35, cy = cos(yaw), sy = sin(yaw);
+        vec3 cp = heart > 0.5 ? orb * 0.9 : crystal(floor(u2 * 96.0), u1);
+        cp = vec3(cy * cp.x - sy * cp.z, cp.y, sy * cp.x + cy * cp.z);
+        cp.yz = vec2(0.976 * cp.y - 0.218 * cp.z, 0.218 * cp.y + 0.976 * cp.z);
+        float g = clamp((uForm2 * 1.6 - u1 * 0.4 - 0.2) / 0.6, 0.0, 1.0); g = g * g * (3.0 - 2.0 * g);
+        q = mix(row, vec3(0.0, 1.95, 0.0), uForm2) + mix(orb, cp * 0.42, g);
+        tc = mix(vec3(1.0, 0.76, 0.38), heart > 0.5 ? vec3(1.0, 0.86, 0.6) : vec3(1.0, 0.72, 0.32), g);
+        tb = mix(rb, heart > 0.5 ? 1.8 : 1.15, g); tw = mix(0.7, 0.5, g); ts = 1.1;
+      } else {
+        q = mix(row, row2, uForm2) + orb;
+        tc = vec3(1.0, 0.68, 0.3); tb = rb * (1.0 - 0.25 * uForm2); tw = 0.6;
+      }
+      delay = 0.15 * rk + 0.25 * u3;
+    } else if (uShape < 4.5) {    /* mark the dangers: five posts across the passage, a chain, red lights on the beat */
+      own = 1.0;
+      vec3 Fw = cross(uShapeR, vec3(0.0, 1.0, 0.0));
+      float k = floor(u3 * 5.0);
+      if (role < 0.26) {
+        q = uNode[int(k)] + vec3(0.025 * cos(u2 * 6.2831), u1 * 0.95, 0.025 * sin(u2 * 6.2831));
+        tc = vec3(0.8, 0.34, 0.1); tb = 0.6; tw = 0.2; delay = 0.12 * k + 0.25 * u1;
+      } else if (role < 0.46) {
+        float th = u2 * 6.2831, ph = acos(2.0 * u1 - 1.0), rr = 0.075 * (1.0 + 0.4 * uPulse) * sqrt(fract(u1 * 5.3 + u2 * 2.9));
+        q = uNode[int(k)] + vec3(0.0, 1.03, 0.0) + vec3(sin(ph) * cos(th), cos(ph), sin(ph) * sin(th)) * rr;
+        tc = vec3(1.0, 0.22, 0.07); tb = 0.7 + 2.0 * uPulse; tw = 0.3; ts = 1.3; delay = 0.55 + 0.1 * k;
+      } else if (role < 0.88) {
+        float j = floor(u3 * 4.0), t = u1, sag = 4.0 * t * (1.0 - t);
+        q = mix(uNode[int(j)], uNode[int(j) + 1], t) + vec3(0.0, 0.66 - 0.16 * sag, 0.0) + Fw * 0.03 * sag * sin(uTime * 1.3 + j * 2.0)
+          + 0.012 * vec3(sin(u2 * 77.0), sin(u2 * 53.0), cos(u2 * 61.0));
+        float run = exp(-pow((fract((j + t) / 4.0) - fract(uTime * 0.27)) * 14.0, 2.0));
+        tc = vec3(1.0, 0.4, 0.12); tb = 0.45 + 0.6 * uPulse + 1.4 * run; tw = 0.25; ts = 0.85; delay = 0.7 + 0.2 * t;
+      } else {                    /* beyond the line, sparks sink away where the floor falls */
+        float lt = fract(uTime * 0.22 + u2), x = (u1 * 2.0 - 1.0) * 1.4 * (1.0 - 0.55 * lt);
+        q = uShapeB + uShapeR * x + Fw * (0.5 + 1.3 * u3) * (1.0 - 0.3 * lt) + vec3(0.0, 0.95 * (1.0 - lt) * (1.0 - lt), 0.0);
+        tc = vec3(1.0, 0.3, 0.1); tb = (1.0 - lt) * (0.4 + 0.5 * uPulse); tw = 0.1; ts = 0.75; delay = 0.9;
+      }
+    } else if (uShape > 5.5) {    /* the way out: the swarm lays itself along the whole route, then lifts off it as one */
+      own = 2.0;
+      float sn = aRoute.w;
+      vec3 rp = aRoute.xyz + vec3(0.0, 0.05 * sin(uTime * 2.0 + sn * 70.0), 0.0);
+      float ft = clamp((uForm * 1.6 - (1.0 - sn) * 0.9) / 0.7, 0.0, 1.0); ft = ft * ft * (3.0 - 2.0 * ft);
+      vec3 on = mix(p, rp, ft); on.y += 0.12 * length(rp - p) * sin(3.1416 * ft);
+      float g = clamp((uForm2 * 1.7 - sn * 0.7) / 0.9, 0.0, 1.0); g = g * g * (3.0 - 2.0 * g);
+      q = mix(on, murm(u1, u2, u3), g); q.y += 2.0 * sin(3.1416 * g);
+      float spark = exp(-pow((sn - fract(uTime * 0.2)) * 14.0, 2.0));
+      tc = vec3(1.0, 0.7, 0.32); tb = mix(0.55 + 1.6 * spark, 1.5, g); tw = 0.5; ts = mix(1.0, 1.35, g);
+      f = max(ft, g);
+    } else
+    /* the torch (chamber V): the swarm stands up as a torch, foot first, then the handle, the eight-ribbed cage,
+       and the flame catches; a flame mote rises, cools and is born again */
     if (role < 0.06) {            /* the foot: a low cairn the handle stands in */
       float ang = u2 * 6.2831, el = u1 * 1.45;
       float rr = 0.26 * (0.85 + 0.15 * sin(ang * 5.0 + u3 * 3.0));
@@ -463,9 +598,11 @@ void main(){
       q = vec3(dr.x, 1.7 + 2.1 * lt, dr.y);
       tw = 0.1; tc = vec3(1.0, 0.46, 0.12); tb = (1.0 - lt) * (0.55 + 0.45 * sin(uTime * 13.0 + u2 * 40.0)); ts = 0.75; delay = 0.8;
     }
-    float f = clamp((uForm * 1.75 - delay) / 0.55, 0.0, 1.0);
-    f = f * f * (3.0 - 2.0 * f);
-    p = mix(p, uTorchB + q * 1.2, f);
+    if (f < 0.0) { f = clamp((uForm * 1.75 - delay) / 0.55, 0.0, 1.0); f = f * f * (3.0 - 2.0 * f); }
+    f *= 1.0 - pm * uProbeW; /* the probe's motes stay with the probe */
+    if (uShape > 4.5 && uShape < 5.5) q *= 1.2;
+    vec3 tgt = own > 0.5 ? q : uShapeB + uShapeR * q.x + vec3(0.0, q.y, 0.0) + cross(uShapeR, vec3(0.0, 1.0, 0.0)) * q.z;
+    p = own > 1.5 ? q : mix(p, tgt, f);
     col = mix(col, tc, f); bri = mix(1.0, tb, f); sz = mix(1.0, ts, f); wh = mix(1.0, tw, f);
   }
   /* a flick of the pointer: half the swarm is thrown, then gathers again */
@@ -474,7 +611,7 @@ void main(){
   p += (uFlick * (0.5 + 1.2 * aSeed.y) + rd * length(uFlick) * 0.7) * fm * (0.35 + 0.65 * aSeed.x);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float px = 0.017 * sz * (0.6 + 0.8 * aSeed.y) * uScale / max(-mv.z, 0.05);
+  float px = 0.017 * sz * uSz * (0.6 + 0.8 * aSeed.y) * uScale / max(-mv.z, 0.05);
   gl_PointSize = clamp(px, 1.0, uPxCap * 1.5);
   vB = uGlow * bri * (0.55 + 0.45 * sin(uTime * 3.0 + aSeed.x * 50.0)) * min(1.0, px * px);
   vC = vec4(col, wh);
@@ -597,6 +734,8 @@ export function createCave(THREE, o) {
   const uTime = { value: 0 }, uScale = { value: 800 }, uPxCap = { value: 4 }, uHeadS = { value: 0 }, uHead = { value: new V3() };
   const uFog = { value: 0.05 };
 
+  const headAt = (s) => { const [x, y] = at(s); return W(V3, x, y, HEAD_H); };
+
   /* the rock */
   const t0 = performance.now();
   const F = buildField();
@@ -648,8 +787,20 @@ export function createCave(THREE, o) {
   const fx = [];
   const addFx = (v, kind, size) => fx.push([v.x, v.y, v.z, kind, size, R() * 6.28]);
   rock.glints.forEach((g) => addFx(new V3(g[0], g[1], g[2]), 0, 0.3));
-  const dangerA = W(V3, mix(108, 175, 0.45), mix(496, 462, 0.45), 1.0), dangerB = W(V3, mix(218, 175, 0.3), mix(492, 462, 0.3), 0.8);
-  addFx(dangerA, 1, 0.55); addFx(dangerB, 1, 0.45);
+  /* the line across the side passage in IV: where the swarm marks the danger (five posts between its walls) */
+  const cordon = (() => {
+    const fc = FEELERS[3], [px, py] = bez(fc, 0.3), [ax, ay] = bez(fc, 0.26), [bx, by] = bez(fc, 0.34);
+    const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, nx = -dy, ny = dx;
+    let a = 0, b = 0;
+    while (a < 70 && F.dist(px + nx * a, py + ny * a) > 8) a++;
+    while (b < 70 && F.dist(px - nx * b, py - ny * b) > 8) b++;
+    const posts = [];
+    for (let k = 0; k < 5; k++) { const u = mix(-b, a, k / 4); posts.push(W(V3, px + nx * u, py + ny * u, 0.02)); }
+    for (let k = 5; k < 8; k++) posts.push(posts[4].clone());
+    const m = (a - b) / 2;
+    return { posts, c: W(V3, px + nx * m, py + ny * m, 0.02), r: new V3(dy, 0, -dx) };
+  })();
+  const dangerA = cordon.c.clone().setY(cordon.c.y + 0.9);
   const torchB = W(V3, 428, 566, 0.02), flameP = W(V3, 428, 566, 2.15), emberP = W(V3, 428, 566, 0.2), torchP = flameP.clone();
   addFx(emberP, 2, 0.22); addFx(flameP, 2, 1.05);
   const exitP = W(V3, 300, 812, 2.0);
@@ -681,11 +832,69 @@ export function createCave(THREE, o) {
   const sg = new THREE.BufferGeometry();
   sg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(mn * 3), 3));
   sg.setAttribute("aSeed", new THREE.BufferAttribute(ms, 4));
+  /* each mote's place on the route, for the way out: spread evenly from the way in to the way out */
+  const ra = new Float32Array(mn * 4), sA = 130, sB = STOP_S[5];
+  for (let k = 0; k < mn; k++) {
+    const sn = R(), s = mix(sA, sB, sn), [x, y] = at(s), [x1, y1] = at(s - 2), [x2, y2] = at(s + 2);
+    const tl = Math.hypot(x2 - x1, y2 - y1) || 1, j = (R() + R() + R() - 1.5) * 0.35, w = W(V3, x, y, 0.1);
+    ra[k * 4] = w.x - ((y2 - y1) / tl) * j; ra[k * 4 + 1] = w.y; ra[k * 4 + 2] = w.z + ((x2 - x1) / tl) * j; ra[k * 4 + 3] = sn;
+  }
+  sg.setAttribute("aRoute", new THREE.BufferAttribute(ra, 4));
+  /* chamber II's network: eight lights on the walls ahead of the eye, joined where they are nearest (a tree, and
+     three more lines) */
+  const net = (() => {
+    const c = headAt(STOP_S[1]), eye = headAt(STOP_S[1] - LAG);
+    const fx = c.x - eye.x, fz = c.z - eye.z, fl = Math.hypot(fx, fz);
+    let cand = [];
+    for (const cone of Wd / Ht < 0.8 ? [0.2, 0.3, 0.5] : [0.4, 0.6, 0.9]) { /* a phone sees a narrower view */
+      cand = [];
+      for (let k = 0; k < rock.n; k += 2) {
+        if (rock.KC[k * 2 + 1] !== 1) continue;
+        const x = rock.P[k * 3], y = rock.P[k * 3 + 1], z = rock.P[k * 3 + 2], h = y - base(z / K);
+        if (h < 0.5 || h > 2.3) continue;
+        const vx = x - eye.x, vz = z - eye.z, dh = Math.hypot(vx, vz);
+        if (dh < 4.5 || dh > 11) continue;
+        if (Math.acos(clamp((vx * fx + vz * fz) / (dh * fl), -1, 1)) > cone || Math.abs(Math.atan2(y - eye.y - (EYE - HEAD_H), dh)) > 0.3) continue;
+        cand.push(new V3(x, y, z));
+      }
+      if (cand.length >= 40) break;
+    }
+    if (cand.length < 8) cand = Array.from({ length: 8 }, (_, k) => c.clone().add(new V3(Math.cos(k * 0.785) * 2, 0.4 * Math.sin(k * 1.7), Math.sin(k * 0.785) * 2)));
+    const nodes = [cand.reduce((b, p) => (p.distanceTo(c) < b.distanceTo(c) ? p : b), cand[0])];
+    while (nodes.length < 8) {
+      let best = null, bd = -1;
+      for (const p of cand) { const d = Math.min(...nodes.map((n) => n.distanceTo(p))); if (d > bd) { bd = d; best = p; } }
+      nodes.push(best.clone());
+    }
+    const edges = [], inT = [0], key = (a, b) => Math.min(a, b) * 8 + Math.max(a, b), has = new Set();
+    while (inT.length < 8) {
+      let ba = 0, bb = 0, bd = 1e9;
+      for (const a of inT) for (let b = 0; b < 8; b++) if (!inT.includes(b)) { const d = nodes[a].distanceTo(nodes[b]); if (d < bd) { bd = d; ba = a; bb = b; } }
+      inT.push(bb); edges.push([ba, bb]); has.add(key(ba, bb));
+    }
+    const rest = [];
+    for (let a = 0; a < 8; a++) for (let b = a + 1; b < 8; b++) if (!has.has(key(a, b))) rest.push([a, b, nodes[a].distanceTo(nodes[b])]);
+    rest.sort((p, q) => p[2] - q[2]).slice(0, 3).forEach((e) => edges.push([e[0], e[1]]));
+    nodes.forEach((p) => { const dx = c.x - p.x, dz = c.z - p.z, l = Math.hypot(dx, dz) || 1; p.x += (dx / l) * 0.3; p.z += (dz / l) * 0.3; }); /* just off the rock */
+    const mid = nodes.reduce((m, p) => m.add(p), new V3()).multiplyScalar(1 / 8);
+    return { nodes, ea: edges.map((e) => nodes[e[0]]), eb: edges.map((e) => nodes[e[1]]), mid, c: W(V3, ...at(STOP_S[1]), 0), r: new V3(fz / fl, 0, -fx / fl) };
+  })();
+  /* chamber III's lights stand a little ahead of the swarm, across the way */
+  const frameAt = (s) => { const [x1, y1] = at(s - 3), [x2, y2] = at(s + 3), l = Math.hypot(x2 - x1, y2 - y1) || 1; return new V3((y2 - y1) / l, 0, -(x2 - x1) / l); };
+  const lights = { c: W(V3, ...at(STOP_S[2] + 10), 0), r: frameAt(STOP_S[2] + 10) };
+  const gateB = W(V3, ...at(GATE_S), 0);
+  const [mx0, mx1, my0, my1] = F.bounds;
+  const SHAPES = [null,
+    { b: gateB, r: new V3(1, 0, 0) }, { b: net.c, r: net.r }, { b: lights.c, r: lights.r },
+    { b: cordon.c, r: cordon.r }, { b: torchB, r: new V3(1, 0, 0) }, { b: torchB, r: new V3(1, 0, 0) }];
   const swarmU = {
     uTime, uScale, uPxCap, uHead, uVel: { value: new V3() }, uLean: { value: new V3() },
     uFA: { value: new V3() }, uFB: { value: new V3() }, uFC: { value: new V3() }, uFD: { value: new V3() },
-    uProbe: { value: 0 }, uProbeW: { value: 0 }, uSpread: { value: 1 }, uGoal: { value: new V3() }, uGoalW: { value: 0 },
-    uTorchB: { value: torchB }, uForm: { value: 0 }, uFlick: { value: new V3() },
+    uProbe: { value: 0 }, uProbeW: { value: 0 }, uSpread: { value: 1 },
+    uShape: { value: 0 }, uForm: { value: 0 }, uForm2: { value: 0 }, uShapeB: { value: new V3() }, uShapeR: { value: new V3(1, 0, 0) },
+    uShapeS: { value: 1 }, uPulse: { value: 0 }, uSz: { value: 1 }, uFlick: { value: new V3() },
+    uSonarC: rockU.uSonarC, uFx: rockU.uFx, uMapC: { value: new V3(((mx0 + mx1) / 2 - 300) * K, base((my0 + my1) / 2), ((my0 + my1) / 2) * K) },
+    uNode: { value: net.nodes }, uEA: { value: net.ea }, uEB: { value: net.eb },
     uGlow: { value: 0.24 * Math.sqrt(14336 / mn) },
   };
   const swarmPts = put(new THREE.Points(sg, glow(SWARM_VS, SWARM_FS, swarmU)));
@@ -752,20 +961,21 @@ export function createCave(THREE, o) {
   try { renderer.compile(scene, cam); } catch (e) {} /* every program now, not mid-walk */
 
   /* ---------- the walk: travel, dwell, travel ... and the rise at the way out ---------- */
-  const S_START = 235; /* the eye starts just inside the mouth, under the skylight's glow */
-  const INTRO = 5.4; /* the way in: the Map from above, then the dive into the mouth */
+  const S_START = GATE_S; /* the swarm waits at the gate, the eye a little behind it inside the mouth */
+  const INTRO = 5.4; /* the way in: the Map from above, then the dive into the mouth; then the gate waits for Begin */
   const st = { mode: "intro", i: 0, t: 0, from: S_START, to: STOP_S[0], dur: 3.4, paused: false, finale: 0, outT: -1 };
   const feel = [0, 0, 0, 0, 0];
   const lit = { glint: 0, danger: 0, torch: 0 };
   let headS = S_START, camS = S_START - LAG, prevHead = null;
   const look = new V3(), lookT = new V3(), camPos = new V3(), lean = new V3(), leanT = new V3();
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, on: 0, onT: 0 };
-  let T = 0, running = false, introSet = false, form = 0;
+  let T = 0, running = false, introSet = false;
+  const shape = { id: 0, f: 0, f2: 0 }, gate = { shown: false, t0: -1, done: false };
   const flick = new V3(), flickV = new V3();
-  const headAt = (s) => { const [x, y] = at(s); return W(V3, x, y, HEAD_H); };
   const feelerW = (k) => FEELERS[k].reduce((acc, v, j) => { if (j % 2 === 0) acc.push(W(V3, v, FEELERS[k][j + 1], 1.25)); return acc; }, []);
   const FW = FEELERS.map((_, k) => feelerW(k));
-  const focus = [FW[0][3], FW[1][3], FW[2][3], W(V3, 140, 494, 1.0), W(V3, 428, 566, 1.9), exitP];
+  const focus = [FW[0][3], net.mid, lights.c.clone().setY(lights.c.y + 1.45), cordon.c.clone().setY(cordon.c.y + 0.7), W(V3, 428, 566, 1.9), exitP];
+  camS = S_START - GATE_LAG;
   camPos.copy(headAt(camS)).setY(headAt(camS).y + (EYE - HEAD_H));
   look.copy(headAt(headS));
 
@@ -786,7 +996,7 @@ export function createCave(THREE, o) {
     uTime.value = T;
     if (st.mode === "intro") {
       headS = S_START;
-      if (st.t >= INTRO) travelTo(0);
+      if (!gate.shown && st.t >= INTRO - 0.8) { gate.shown = true; if (o.onStage) o.onStage(-1, "gate"); }
     } else if (st.mode === "travel") {
       const u = clamp(st.t / st.dur, 0, 1);
       headS = mix(st.from, st.to, ease(u));
@@ -797,9 +1007,9 @@ export function createCave(THREE, o) {
     const dwell = st.mode === "dwell" ? st.t : -1, i = st.i;
 
     /* the chamber's one thing */
-    const probeOn = dwell >= 0 && i < 4; /* in V the swarm is the torch, so no probe; the passage still remembers */
+    const probeOn = dwell >= 0 && i < 2; /* from III on the swarm is the chamber's shape, so no probe; the passage still remembers */
     const reach = probeOn ? sm(0.9, 3.0, dwell) * (1 - sm(4.6, 6.8, dwell)) : 0;
-    if (dwell >= 0 && i === 4) feel[4] = Math.max(feel[4], sm(2.0, 4.5, dwell) * 1.15);
+    if (dwell >= 0 && i >= 2 && i < 5) feel[i] = Math.max(feel[i], sm(2.0, 4.5, dwell) * 1.15);
     if (probeOn) {
       feel[i] = Math.max(feel[i], sm(0.9, 3.0, dwell) * 1.15);
       const f = FW[i];
@@ -816,10 +1026,35 @@ export function createCave(THREE, o) {
     if (i === 3 && dwell >= 0) lit.danger = Math.max(lit.danger, sm(0.8, 2.0, dwell));
     if (i === 2 && dwell >= 0) lit.glint = Math.max(lit.glint, sm(1.0, 2.4, dwell));
     if (i === 4 && dwell >= 0) lit.torch = Math.max(lit.torch, sm(IGNITE - 0.4, IGNITE + 0.6, dwell));
-    /* the torch: the swarm stands up as one, and lets go before it moves on */
-    const formT = i === 4 && dwell >= 0 ? sm(0.5, 2.5, dwell) * (1 - sm(6.3, 7.3, dwell)) : 0;
-    form += (formT - form) * (formT > form ? 1 : 1 - Math.exp(-dt * 5));
-    swarmU.uForm.value = form;
+    /* the swarm's shapes: the gate at the way in, then one in each chamber; one at a time, each let go before the
+       next (the gate stays until the eye has passed through it) */
+    let want = 0, wantF = 0, want2 = 0;
+    if (!gate.done) {
+      want = 1;
+      wantF = st.mode === "intro" ? sm(INTRO - 2.8, INTRO + 0.4, st.t) : sm(-0.6, 1.0, (GATE_S - camS) * K) * (1 - sm(2.2, 3.2, T - gate.t0));
+      want2 = gate.t0 >= 0 ? sm(0, 1.3, T - gate.t0) : 0;
+      if (gate.t0 >= 0 && wantF <= 0.001 && shape.f < 0.002) gate.done = true;
+    } else if (dwell >= 0) {
+      const keep = 1 - sm(6.3, 7.3, dwell);
+      if (i === 1) { want = 2; wantF = sm(0.2, 1.8, dwell) * keep; }
+      else if (i === 2) { want = 3; wantF = sm(0.6, 2.2, dwell) * keep; want2 = sm(3.0, 4.4, dwell); }
+      else if (i === 3) { want = 4; wantF = sm(0.6, 2.4, dwell) * keep; }
+      else if (i === 4) { want = 5; wantF = sm(0.5, 2.5, dwell) * keep; }
+      else if (i === 5) { want = 6; wantF = sm(1.8, 5.2, dwell); want2 = sm(6.0, 9.0, dwell); }
+    }
+    if (want !== shape.id) {
+      if (shape.f < 0.002) { shape.id = want; shape.f = 0; shape.f2 = 0; }
+      else { wantF = 0; want2 = shape.f2; }
+    }
+    shape.f += (wantF - shape.f) * (wantF > shape.f ? 1 : 1 - Math.exp(-dt * 5));
+    shape.f2 += (want2 - shape.f2) * (want2 > shape.f2 ? 1 : 1 - Math.exp(-dt * 3));
+    const SH = SHAPES[shape.id];
+    swarmU.uShape.value = shape.id; swarmU.uForm.value = shape.f; swarmU.uForm2.value = shape.f2;
+    if (SH) { swarmU.uShapeB.value.copy(SH.b); swarmU.uShapeR.value.copy(SH.r); }
+    swarmU.uShapeS.value = Wd / Ht < 0.8 ? 0.78 : 1;
+    swarmU.uNode.value = shape.id === 4 ? cordon.posts : net.nodes;
+    swarmU.uPulse.value = i === 3 && dwell >= 0.8 ? 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.54 * (dwell - 0.8)) : 0; /* the sound's beat */
+    const form = shape.id === 5 ? shape.f : 0; /* the torch */
     /* arriving: a ring of gold runs out across the floor */
     const arrC = headAt(STOP_S[i]);
     floorU.uArr.value.set(arrC.x, dwell >= 0 ? sm(0, 0.25, dwell) * (1 - sm(0.8, 2.4, dwell)) * 0.55 : 0, arrC.z, dwell >= 0 ? 1 - Math.pow(1 - clamp(dwell / 2.4, 0, 1), 2.2) : 0);
@@ -833,13 +1068,11 @@ export function createCave(THREE, o) {
     const g3 = headAt(STOP_S[2]);
     floorU.uGlintC.value.set(g3.x, g3.y, g3.z, lit.glint * here(2) * 0.9);
     floorU.uDangerA.value.set(dangerA.x, dangerA.y, dangerA.z, lit.danger * here(3) * 0.8);
-    floorU.uDangerB.value.set(dangerB.x, dangerB.y, dangerB.z, 0);
     rockU.uTorchP.value.copy(torchP); rockU.uExitP.value.copy(exitP);
     fxU.uAmp.value.set(lit.glint * here(2) * 1.6, lit.danger * here(3) * 1.3, lit.torch * 0.3 * flare * blaze, exitA * 1.5);
-    floorU.uSky.value.w = 0.55 + (i === 0 && dwell >= 0 ? 0.9 * sm(0.3, 1.8, dwell) : 0) - 0.35 * sm(STOP_S[0], STOP_S[2], headS);
-    const goalOn = dwell >= 0 && i === 2 ? sm(1.2, 2.4, dwell) * (1 - sm(6.4, 7.2, dwell)) : 0;
-    swarmU.uGoal.value.copy(rock.glints[0] ? new V3(...rock.glints[0]) : headAt(STOP_S[2]));
-    swarmU.uGoalW.value = goalOn * 0.85;
+    /* the skylight: dim while the gate waits (the arch is the light), and falling in as it opens */
+    const gateDim = gate.t0 < 0 ? 1 - 0.65 * sm(INTRO - 2, INTRO, st.t) : 0.35 + 0.65 * sm(0.3, 2.0, T - gate.t0);
+    floorU.uSky.value.w = (0.55 + (i === 0 && dwell >= 0 ? 0.9 * sm(0.3, 1.8, dwell) : 0) - 0.35 * sm(STOP_S[0], STOP_S[2], headS)) * (gate.done ? 1 : gateDim);
 
     /* the swarm's centre: a little ahead of the trail point, rising and settling */
     const head = headAt(headS);
@@ -856,11 +1089,12 @@ export function createCave(THREE, o) {
     swarmU.uSpread.value = st.mode === "dwell" ? 0.8 + 0.07 * Math.sin(T * 0.9) : 0.62;
 
     /* the eye: behind the swarm, looking at it, turning toward the chamber's thing; the pointer turns it a little */
-    const targetS = headS - LAG;
+    const targetS = headS - mix(GATE_LAG, LAG, sm(STOP_S[0] - 24, STOP_S[0], headS)); /* closer at the gate; never backing into the rock */
     camS = mix(camS, targetS, 1 - Math.exp(-dt * 2.2));
     const cp = headAt(camS); cp.y += EYE - HEAD_H;
     lookT.copy(head);
-    if (dwell >= 0 && i < 5) lookT.lerp(focus[i], (Wd / Ht < 0.8 ? (i === 4 ? 0.3 : 0.12) : 0.4) * sm(0.4, 2.2, dwell) * (1 - sm(5.6, 7.2, dwell)));
+    if (dwell >= 0 && i < 5) lookT.lerp(focus[i], (Wd / Ht < 0.8 ? (i === 1 || i === 3 ? 0.6 : i > 0 ? 0.3 : 0.12) : 0.4) * sm(0.4, 2.2, dwell) * (1 - sm(5.6, 7.2, dwell)));
+    if (st.mode === "intro") lookT.y -= (Wd / Ht < 0.8 ? 0.6 : 0.2) * sm(INTRO - 2, INTRO, st.t); /* the gate sits above the words that wait under it */
     ptr.x = mix(ptr.x, ptr.tx, 1 - Math.exp(-dt * 3)); ptr.y = mix(ptr.y, ptr.ty, 1 - Math.exp(-dt * 3));
     ptr.on = mix(ptr.on, ptr.onT, 1 - Math.exp(-dt * 2));
 
@@ -894,10 +1128,10 @@ export function createCave(THREE, o) {
       uFog.value = mix(0.13, 0.004, out ? e : sm(0.05, 0.5, rise));
       rockU.uSize.value = mix(1, 2.6, e);
       rockU.uMem.value = mix(1, 1.6, e);
-      trailU.uTrail.value = mix(1, 2.2, e); trailU.uTSize.value = mix(1, 7, e);
+      trailU.uTrail.value = mix(1, 2.2, e); trailU.uTSize.value = mix(1, 7, e); swarmU.uSz.value = mix(1, 5, e);
       dustU.uDust.value = 1 - e;
     } else {
-      rockU.uSeeAll.value = 0; uFog.value = 0.13; floorU.uRoofCut.value = 99; floorU.uMemCol.value.setRGB(0.2, 0.3, 0.95); rockU.uSize.value = 1; rockU.uMem.value = 1; trailU.uTrail.value = 1; trailU.uTSize.value = 1; dustU.uDust.value = 1;
+      rockU.uSeeAll.value = 0; uFog.value = 0.13; floorU.uRoofCut.value = 99; floorU.uMemCol.value.setRGB(0.2, 0.3, 0.95); rockU.uSize.value = 1; rockU.uMem.value = 1; trailU.uTrail.value = 1; trailU.uTSize.value = 1; dustU.uDust.value = 1; swarmU.uSz.value = 1;
     }
     if (st.mode === "intro" && !introSet) { camPos.copy(cp); look.copy(lookT); introSet = true; }
     camPos.lerp(cp, 1 - Math.exp(-dt * (rise > 0 ? 8 : 5)));
@@ -970,11 +1204,14 @@ export function createCave(THREE, o) {
       if (st.i < STOPS - 1) travelTo(st.i + 1);
     },
     prev() { if (st.i > 0 && (st.mode === "dwell" || headS > STOP_S[st.i - 1])) travelTo(st.mode === "dwell" ? st.i - 1 : st.i - 1); },
-    go(j) { travelTo(j); },
+    go(j) { if (st.mode === "intro") this.begin(j); else travelTo(j); },
+    /* the gate opens and the walk begins (Begin, or a numeral, while the gate waits) */
+    begin(j) { if (st.mode !== "intro") return; gate.shown = true; gate.t0 = T; travelTo(j || 0); },
     /* for stills: put the walk in chamber j, t seconds in, with everything before it already seen */
     jump(j, t) {
       for (let k = 0; k < j; k++) { if (k < 5) feel[k] = 1.15; }
       if (j > 2) lit.glint = 1; if (j > 3) lit.danger = 1; if (j > 4) lit.torch = 1;
+      gate.shown = gate.done = true; gate.t0 = 0; shape.id = 0; shape.f = shape.f2 = 0;
       st.i = j; headS = STOP_S[j]; camS = headS - LAG; arrive(); st.t = 0;
       const steps = Math.round((t || 0) * 30);
       const h = headAt(camS); camPos.copy(h).setY(h.y + EYE - HEAD_H); look.copy(headAt(headS));
@@ -991,7 +1228,7 @@ export function createCave(THREE, o) {
     },
     pause(p) { st.paused = !!p; },
     resize(w, h) { Wd = w; Ht = h; dpr = Math.min(dpr, Math.max(0.6, budget())); dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6; layout(); },
-    state() { return { mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, outT: st.outT, paused: st.paused }; },
+    state() { return { gate: st.mode === "intro" && gate.shown, mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, outT: st.outT, paused: st.paused }; },
     layers: { floor: () => floorMesh, roof: () => roofMesh, rock: () => rockPts, trail: () => trailPts, fx: () => fxPts, dust: () => dustPts, swarm: () => swarmPts, bloom: (b) => { bloomOn = b; } },
     info() { return { tier: tier.name, dpr, bloom: bloomOn, rock: rock.n, motes: mn, buildMs: Math.round(tBuild), glints: rock.glints.length }; },
     dispose() {
