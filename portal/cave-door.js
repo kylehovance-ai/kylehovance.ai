@@ -65,7 +65,26 @@ export async function open(o = {}) {
   const canvas = $(".cave-canvas"), card = $(".cave-card"), num = $(".cave-num"), h2 = $("#cave-h"), line = $(".cave-line");
   const rail = Array.from(root.querySelectorAll(".cave-rail button")), endEl = $(".cave-end");
   const prevFocus = d.activeElement;
+  /* the way in: the drawing lifts off the page and grows to where the cave's Map will be, then gives way to it */
+  let lift = null;
+  const stack = d.querySelector("#the-map .cave-stack");
+  if (stack && o.at == null) {
+    const r = stack.getBoundingClientRect(), W = win.innerWidth, H = win.innerHeight;
+    if (r.width > 0 && r.bottom > 0 && r.top < H) {
+      lift = stack.cloneNode(true);
+      lift.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+      lift.querySelectorAll(".cave-enter, canvas").forEach((e) => e.remove());
+      lift.classList.add("cave-lift"); lift.setAttribute("aria-hidden", "true");
+      Object.assign(lift.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+      /* the cave's plan, centred and fitted as the 3D Map frames it (plan bounds in drawing units) */
+      const ux = r.width / 600, uy = r.height / 760, sc = Math.min(W / 1.08 / 506, H / 1.08 / 853) / ux;
+      const tx = W / 2 - r.left - sc * 302.8 * ux, ty = H / 2 - r.top - sc * 380.3 * uy;
+      lift.style.setProperty("--lift", `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${sc.toFixed(4)})`);
+    }
+  }
+  if (lift) root.appendChild(lift);
   d.body.appendChild(root);
+  if (lift) requestAnimationFrame(() => requestAnimationFrame(() => lift.classList.add("is-lifting")));
   d.documentElement.classList.add("cave-open");
   requestAnimationFrame(() => root.classList.add("is-open"));
 
@@ -95,7 +114,7 @@ export async function open(o = {}) {
     if (!cave) return;
     const s = cave.state();
     rail.forEach((b, k) => b.style.setProperty("--p", k === s.i && s.mode === "dwell" ? s.p.toFixed(3) : k < s.i ? "1" : "0"));
-    if (s.finale > 0.55 && !finaleShown) {
+    if (s.outT > 8.6 && !finaleShown) {
       finaleShown = true;
       endEl.hidden = false;
       root.classList.add("is-out");
@@ -184,6 +203,7 @@ export async function open(o = {}) {
     cave.start();
     if (o.at != null) onStage(o.at, "dwell");
     requestAnimationFrame(() => root.classList.add("is-live"));
+    if (lift) setTimeout(() => lift.classList.add("is-gone"), 700);
     win.__caveReady = true;
   } catch (e) {
     fail();

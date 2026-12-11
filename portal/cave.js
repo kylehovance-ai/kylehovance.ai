@@ -245,7 +245,7 @@ function buildRock(F, count, R) {
     N[i * 3] = jx / jl; N[i * 3 + 1] = jy / jl; N[i * 3 + 2] = jz / jl;
     INFO[i * 4] = F.S[c]; INFO[i * 4 + 1] = F.FK[c]; INFO[i * 4 + 2] = F.FP[c]; INFO[i * 4 + 3] = R();
     KC[i * 2] = cc; KC[i * 2 + 1] = kind;
-    if (kind === 1 && h > 0.7 && h < 2.3 && Math.hypot(x - 425, y - 335) < 78 && glints.length < 7 && R() < 0.02) glints.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]);
+    if (kind === 1 && h > 0.7 && h < 2.3 && Math.hypot(x - 425, y - 335) < 78 && glints.length < 14 && R() < 0.04) glints.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]);
     i++;
   }
   return { P, INFO, KC, N, n: i, glints };
@@ -266,10 +266,10 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`;
 const SHELL_FS = `
-uniform float uKind, uHeadS, uTime, uFog, uSeeAll, uRoofCut, uLamp, uMem, uDrop;
+uniform float uKind, uHeadS, uTime, uFog, uSeeAll, uRoofCut, uLamp, uMem, uDrop, uRim;
 uniform vec4 uFeelA; uniform float uFeelB;
 uniform vec3 uHead, uSonarC, uTorchP, uExitP, uLampDir, uMemCol, uHole;
-uniform vec4 uFx, uSky;
+uniform vec4 uFx, uSky, uGlintC, uDangerA, uDangerB;
 varying vec3 vW; varying vec3 vN; varying vec4 vInfo; varying float vDist;
 float lineAt(float x, float w){
   float fw = max(fwidth(x), 1e-4);
@@ -284,8 +284,8 @@ void main(){
     if (length(vW.xz - uHole.xy) < uHole.z) discard;
   }
   vec3 n = normalize(vN);
-  /* the outside of the rock (seen through the skylight) is night */
-  if (uKind > 0.5 && dot(n, cameraPosition - vW) < 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  /* rock seen from its other side (a fold at a passage mouth) is lit as if facing the eye */
+  if (dot(n, cameraPosition - vW) < 0.0) n = -n;
   float fi = vInfo.y;
   float fr = fi < 0.5 ? 0.0 : fi < 1.5 ? uFeelA.x : fi < 2.5 ? uFeelA.y : fi < 3.5 ? uFeelA.z : fi < 4.5 ? uFeelA.w : uFeelB;
   float seen = fi > 0.5 ? smoothstep(vInfo.z - 0.12, vInfo.z, fr) : smoothstep(vInfo.x - 70.0, vInfo.x - 20.0, uHeadS);
@@ -307,10 +307,14 @@ void main(){
   col += vec3(0.55, 0.68, 1.0) * uSky.w * max(dot(n, S), 0.0) * pow(max(S.y, 0.0), 3.0) * 0.9 * exp(-0.16 * sqrt(sk2));
   col *= 0.45; /* dark stone: the light pools, the shadows stay deep (Rembrandt, not a lit room) */
   float sd = length(vW - uSonarC), sr = sd - uFx.x;
-  col += vec3(0.42, 0.74, 1.0) * uFx.y * exp(-sr * sr * 4.0) * exp(-sd * 0.04) * (0.2 + 0.8 * line) * 0.6;
+  col += vec3(0.42, 0.74, 1.0) * uFx.y * (exp(-sr * sr * 5.0) * (0.3 + 0.7 * line) + exp(-sr * sr * 0.5) * 0.03) * exp(-sd * 0.05) * smoothstep(1.5, 4.5, length(vW - cameraPosition)) * 1.2;
+  vec3 gc = vW - uGlintC.xyz;
+  col += vec3(1.0, 0.78, 0.36) * line * uGlintC.w * exp(-dot(gc, gc) * 0.05) * (0.65 + 0.35 * sin(uTime * 2.0 + vW.y * 3.0 + vW.x * 2.0));
+  vec3 da = vW - uDangerA.xyz, db = vW - uDangerB.xyz;
+  col += vec3(1.0, 0.3, 0.12) * (0.15 + 0.85 * line) * uDangerA.w * (exp(-dot(da, da) * 0.45) + exp(-dot(db, db) * 0.45)) * (0.7 + 0.3 * sin(uTime * 3.4));
   col += uMemCol * seen * line * 0.15 * uMem * (0.3 + 0.7 * exp(-vDist * 0.08));
   col += vec3(1.0, 0.74, 0.4) * line * (0.1 + lam) * 0.4 * exp(-0.6 * dl);
-  if (uKind > 0.5 && uRoofCut < 20.0) col += uMemCol * 1.8 * (1.0 - smoothstep(0.0, 0.12, uRoofCut - hl));
+  if (uKind > 0.5 && uRoofCut < 20.0) col += uMemCol * 1.8 * uRim * (1.0 - smoothstep(0.0, 0.12, uRoofCut - hl));
   col *= exp(-vDist * uFog);
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -378,11 +382,13 @@ void main(){
   float dir = aSeed.y < 0.5 ? -1.0 : 1.0;
   float a = aSeed.x * 6.2831 + uTime * (0.22 + 0.5 * aSeed.w) * dir;
   float e = acos(clamp(2.0 * aSeed.y - 1.0, -1.0, 1.0));
-  float r = uSpread * (0.12 + 0.9 * pow(max(aSeed.z, 1e-4), 0.7));
+  float r = uSpread * (0.1 + 0.9 * pow(max(aSeed.z, 1e-4), 1.15)) * (aSeed.z > 0.955 ? 1.9 : 1.0);
   vec3 off = vec3(sin(e) * cos(a), cos(e) * 0.55, sin(e) * sin(a)) * r;
   off += 0.3 * uSpread * vec3(sin(uTime * 1.3 + aSeed.y * 31.0), sin(uTime * 1.1 + aSeed.z * 27.0), sin(uTime * 0.9 + aSeed.x * 23.0));
   off.y += 0.38 * uSpread * sin(off.x * 2.6 / uSpread + uTime * 1.4 + off.z * 1.3);
   off.xz += 0.25 * uSpread * vec2(sin(off.y * 3.0 + uTime * 1.1), cos(off.y * 2.4 - uTime * 0.9));
+  float wave = sin(dot(off, vec3(0.9, 0.35, 0.6)) * 3.0 / uSpread - uTime * 2.3);
+  off += vec3(0.15, 1.0, 0.1) * wave * 0.17 * uSpread;
   off += uVel * (aSeed.w - 0.62) * 0.6;
   vec3 p = uHead + off + uLean * (0.35 + 0.65 * aSeed.z);
   float pm = step(aSeed.w, 0.16);
@@ -538,12 +544,13 @@ export function createCave(THREE, o) {
   const shell = buildShell(THREE, F);
   const skyP = W(V3, HOLE[0], HOLE[1], 6.5);
   const shellU = (kind) => ({
-    uKind: { value: kind }, uHeadS, uTime, uFog, uSeeAll: rockU.uSeeAll, uRoofCut: { value: 99 }, uLamp: rockU.uLamp, uMem: rockU.uMem, uDrop: { value: DROP },
+    uKind: { value: kind }, uRim: { value: 1 }, uHeadS, uTime, uFog, uSeeAll: rockU.uSeeAll, uRoofCut: { value: 99 }, uLamp: rockU.uLamp, uMem: rockU.uMem, uDrop: { value: DROP },
     uFeelA: rockU.uFeelA, uFeelB: rockU.uFeelB, uHead, uSonarC: rockU.uSonarC, uTorchP: rockU.uTorchP, uExitP: rockU.uExitP,
     uLampDir: { value: new V3(0, 0, 1) }, uMemCol: { value: new THREE.Color(0.2, 0.3, 0.95) }, uHole: { value: new V3((HOLE[0] - 300) * K, HOLE[1] * K, HOLE[2] * K) }, uFx: rockU.uFx, uSky: { value: new THREE.Vector4(skyP.x, skyP.y, skyP.z, 0) },
+    uGlintC: { value: new THREE.Vector4() }, uDangerA: { value: new THREE.Vector4() }, uDangerB: { value: new THREE.Vector4() },
   });
   const floorU = shellU(0), roofU = shellU(1);
-  roofU.uRoofCut = floorU.uRoofCut; roofU.uLampDir = floorU.uLampDir; roofU.uMemCol = floorU.uMemCol; roofU.uSky = floorU.uSky;
+  roofU.uRoofCut = floorU.uRoofCut; roofU.uLampDir = floorU.uLampDir; roofU.uMemCol = floorU.uMemCol; roofU.uSky = floorU.uSky; roofU.uRim = floorU.uRim; roofU.uGlintC = floorU.uGlintC; roofU.uDangerA = floorU.uDangerA; roofU.uDangerB = floorU.uDangerB;
   const shellMat = (u) => new THREE.ShaderMaterial({ vertexShader: SHELL_VS, fragmentShader: SHELL_FS, uniforms: u, side: THREE.DoubleSide, extensions: { derivatives: true } });
   const floorMesh = put(new THREE.Mesh(shell.floor, shellMat(floorU)));
   const roofMesh = put(new THREE.Mesh(shell.roof, shellMat(roofU)));
@@ -564,9 +571,9 @@ export function createCave(THREE, o) {
   /* the chambers' lights */
   const fx = [];
   const addFx = (v, kind, size) => fx.push([v.x, v.y, v.z, kind, size, R() * 6.28]);
-  rock.glints.forEach((g) => addFx(new V3(g[0], g[1], g[2]), 0, 0.22));
-  addFx(W(V3, mix(108, 175, 0.45), mix(496, 462, 0.45), 1.0), 1, 0.55);
-  addFx(W(V3, mix(218, 175, 0.3), mix(492, 462, 0.3), 0.8), 1, 0.45);
+  rock.glints.forEach((g) => addFx(new V3(g[0], g[1], g[2]), 0, 0.3));
+  const dangerA = W(V3, mix(108, 175, 0.45), mix(496, 462, 0.45), 1.0), dangerB = W(V3, mix(218, 175, 0.3), mix(492, 462, 0.3), 0.8);
+  addFx(dangerA, 1, 0.55); addFx(dangerB, 1, 0.45);
   const torchP = W(V3, 428, 566, 1.25);
   addFx(torchP, 2, 0.16); addFx(torchP, 2, 0.9);
   const exitP = W(V3, 300, 812, 2.0);
@@ -669,13 +676,14 @@ export function createCave(THREE, o) {
 
   /* ---------- the walk: travel, dwell, travel ... and the rise at the way out ---------- */
   const S_START = 235; /* the eye starts just inside the mouth, under the skylight's glow */
-  const st = { mode: "travel", i: 0, t: 0, from: S_START, to: STOP_S[0], dur: 3.4, paused: false, finale: -1 };
+  const INTRO = 5.4; /* the way in: the Map from above, then the dive into the mouth */
+  const st = { mode: "intro", i: 0, t: 0, from: S_START, to: STOP_S[0], dur: 3.4, paused: false, finale: 0, outT: -1 };
   const feel = [0, 0, 0, 0, 0];
   const lit = { glint: 0, danger: 0, torch: 0 };
   let headS = S_START, camS = S_START - LAG, prevHead = null;
   const look = new V3(), lookT = new V3(), camPos = new V3(), lean = new V3(), leanT = new V3();
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, on: 0, onT: 0 };
-  let T = 0, running = false;
+  let T = 0, running = false, introSet = false;
   const headAt = (s) => { const [x, y] = at(s); return W(V3, x, y, HEAD_H); };
   const feelerW = (k) => FEELERS[k].reduce((acc, v, j) => { if (j % 2 === 0) acc.push(W(V3, v, FEELERS[k][j + 1], 1.25)); return acc; }, []);
   const FW = FEELERS.map((_, k) => feelerW(k));
@@ -698,7 +706,10 @@ export function createCave(THREE, o) {
     if (!st.paused) st.t += dt;
     T += dt;
     uTime.value = T;
-    if (st.mode === "travel") {
+    if (st.mode === "intro") {
+      headS = S_START;
+      if (st.t >= INTRO) travelTo(0);
+    } else if (st.mode === "travel") {
       const u = clamp(st.t / st.dur, 0, 1);
       headS = mix(st.from, st.to, ease(u));
       if (u >= 1) arrive();
@@ -720,7 +731,7 @@ export function createCave(THREE, o) {
     rockU.uFeelA.value.set(feel[0], feel[1], feel[2], feel[3]); rockU.uFeelB.value = feel[4];
 
     const sonarT = i === 1 && dwell >= 0 ? dwell : -1;
-    const ring = (t0) => (sonarT >= t0 ? [((sonarT - t0) / 2.4) * 16, (1 - sm(0, 2.4, sonarT - t0)) * 1.4] : [0, 0]);
+    const ring = (t0) => (sonarT >= t0 ? [((sonarT - t0) / 2.6) * 11, sm(0, 0.25, sonarT - t0) * (1 - sm(0.6, 2.6, sonarT - t0)) * 0.5] : [0, 0]);
     const r1 = ring(0.7), r2 = ring(2.6), rr = r2[1] > 0 && r2[1] >= r1[1] * 0.5 ? r2 : r1;
     rockU.uSonarC.value.copy(headAt(STOP_S[1]));
     if (i === 3 && dwell >= 0) lit.danger = Math.max(lit.danger, sm(0.8, 2.0, dwell));
@@ -728,9 +739,14 @@ export function createCave(THREE, o) {
     if (i === 4 && dwell >= 0) lit.torch = Math.max(lit.torch, sm(0.9, 2.2, dwell));
     const here = (k) => (st.i === k && st.mode === "dwell" ? 1 : 0.45);
     const exitA = i === 5 ? (dwell >= 0 ? sm(0, 2.5, dwell) * (1 - 0.55 * sm(3, 8, dwell)) : 0.3) : 0;
-    rockU.uFx.value.set(rr[0], rr[1], lit.torch * 1.2, exitA * 1.4);
+    const flare = i === 4 && dwell >= 0 ? 1 + 1.3 * sm(0.9, 1.5, dwell) * Math.exp(-Math.max(dwell - 1.5, 0) * 2.2) : 1;
+    rockU.uFx.value.set(rr[0], rr[1], lit.torch * 1.2 * flare, exitA * 1.4);
+    const g3 = headAt(STOP_S[2]);
+    floorU.uGlintC.value.set(g3.x, g3.y, g3.z, lit.glint * here(2) * 0.9);
+    floorU.uDangerA.value.set(dangerA.x, dangerA.y, dangerA.z, lit.danger * here(3) * 0.8);
+    floorU.uDangerB.value.set(dangerB.x, dangerB.y, dangerB.z, 0);
     rockU.uTorchP.value.copy(torchP); rockU.uExitP.value.copy(exitP);
-    fxU.uAmp.value.set(lit.glint * here(2) * 1.6, lit.danger * here(3) * 1.3, lit.torch * 0.9, exitA * 1.5);
+    fxU.uAmp.value.set(lit.glint * here(2) * 1.6, lit.danger * here(3) * 1.3, lit.torch * 0.9 * flare, exitA * 1.5);
     floorU.uSky.value.w = 0.55 + (i === 0 && dwell >= 0 ? 0.9 * sm(0.3, 1.8, dwell) : 0) - 0.35 * sm(STOP_S[0], STOP_S[2], headS);
     const goalOn = dwell >= 0 && (i === 2 || i === 4) ? sm(1.2, 2.4, dwell) * (1 - sm(6.4, 7.2, dwell)) : 0;
     swarmU.uGoal.value.copy(i === 4 ? torchP : (rock.glints[0] ? new V3(...rock.glints[0]) : headAt(STOP_S[2])));
@@ -748,7 +764,7 @@ export function createCave(THREE, o) {
     prevHead = head.clone();
     uHead.value.copy(head);
     uHeadS.value = headS;
-    swarmU.uSpread.value = st.mode === "travel" ? 0.62 : 0.8;
+    swarmU.uSpread.value = st.mode === "dwell" ? 0.8 + 0.07 * Math.sin(T * 0.9) : 0.62;
 
     /* the eye: behind the swarm, looking at it, turning toward the chamber's thing; the pointer turns it a little */
     const targetS = headS - LAG;
@@ -760,24 +776,33 @@ export function createCave(THREE, o) {
     ptr.on = mix(ptr.on, ptr.onT, 1 - Math.exp(-dt * 2));
 
     /* the way out: after the daylight, the eye rises through the rock until the whole cave lies below */
-    const rise = i === 5 && dwell >= 0 ? sm(2.6, 8.0, dwell) : 0;
-    st.finale = rise;
+    const out = i === 5 && dwell >= 0;
+    const intro = st.mode === "intro" ? 1 - sm(0.9, INTRO - 0.3, st.t) : 0;
+    const rise = out ? sm(2.6, 8.0, dwell) : intro;
+    st.finale = out ? rise : 0; st.outT = out ? dwell : -1;
     let up = new V3(0, 1, 0);
     if (rise > 0) {
       const [bx0, bx1, by0, by1] = F.bounds;
       const cx = (((bx0 + bx1) / 2) - 300) * K, cz = ((by0 + by1) / 2) * K, spanZ = (by1 - by0) * K, spanX = (bx1 - bx0) * K;
       const th = Math.tan((cam.fov * Math.PI) / 360), asp = Wd / Ht, wide = asp > 1.15;
-      const h = Math.max(spanZ / 2 / th, spanX / 2 / (th * asp) * (wide ? 1.9 : 1)) * 1.08;
-      const shift = wide ? th * asp * h * 0.42 : 0;
+      const h = Math.max(spanZ / 2 / th, spanX / 2 / (th * asp) * (wide && out ? 1.9 : 1)) * 1.08;
+      const shift = wide && out ? th * asp * h * 0.42 : 0;
       const over = new V3(cx + shift, base((by0 + by1) / 2) + h, cz + 0.001);
       const overLook = new V3(cx + shift, base((by0 + by1) / 2), cz);
       const e = ease(rise);
       cp.lerp(over, e); lookT.lerp(overLook, e);
       up.set(0, 1, 0).lerp(new V3(0, 0, -1), sm(0.15, 0.7, rise)).normalize();
-      rockU.uSeeAll.value = sm(0.2, 0.9, rise);
-      floorU.uRoofCut.value = mix(14, 0.1, sm(0.05, 0.6, rise));
-      floorU.uMemCol.value.setRGB(mix(0.2, 0.95, e), mix(0.3, 0.7, e), mix(0.95, 0.34, e));
-      uFog.value = mix(0.13, 0.004, e);
+      const lit2 = out ? sm(0.2, 0.9, rise) : sm(0.04, 0.4, rise); /* on the way in the Map stays lit until the eye is nearly down */
+      rockU.uSeeAll.value = lit2;
+      floorU.uRim.value = out ? 1 : 0.35;
+      if (out) floorU.uRoofCut.value = mix(14, 0.1, sm(0.05, 0.6, rise));
+      else { /* the way in: only rock below the eye is drawn, so the walls rise around it; the roof closes once it is inside */
+        const camH = camPos.y + camPos.z * DROP;
+        floorU.uRoofCut.value = camH < 2.3 ? 99 : Math.max(0.1, 2.7 - 0.13 * (camH - 2.3));
+      }
+      const g = out ? e : lit2;
+      floorU.uMemCol.value.setRGB(mix(0.2, 0.95, g), mix(0.3, 0.7, g), mix(0.95, 0.34, g));
+      uFog.value = mix(0.13, 0.004, out ? e : sm(0.05, 0.5, rise));
       rockU.uSize.value = mix(1, 2.6, e);
       rockU.uMem.value = mix(1, 1.6, e);
       trailU.uTrail.value = mix(1, 2.2, e); trailU.uTSize.value = mix(1, 7, e);
@@ -785,8 +810,9 @@ export function createCave(THREE, o) {
     } else {
       rockU.uSeeAll.value = 0; uFog.value = 0.13; floorU.uRoofCut.value = 99; floorU.uMemCol.value.setRGB(0.2, 0.3, 0.95); rockU.uSize.value = 1; rockU.uMem.value = 1; trailU.uTrail.value = 1; trailU.uTSize.value = 1; dustU.uDust.value = 1;
     }
+    if (st.mode === "intro" && !introSet) { camPos.copy(cp); look.copy(lookT); introSet = true; }
     camPos.lerp(cp, 1 - Math.exp(-dt * (rise > 0 ? 8 : 5)));
-    look.lerp(lookT, 1 - Math.exp(-dt * 3.2));
+    look.lerp(lookT, 1 - Math.exp(-dt * (rise > 0.02 ? 9 : 3.2)));
     cam.position.copy(camPos);
     cam.up.copy(up);
     const dist = camPos.distanceTo(look);
@@ -839,10 +865,11 @@ export function createCave(THREE, o) {
   o.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); running = false; if (o.onFail) o.onFail(new Error("context lost")); });
 
   return {
-    start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); if (o.onStage) o.onStage(0, "travel"); },
+    start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
     step,
     next() {
+      if (st.mode === "intro") { st.t = Math.max(st.t, INTRO - 1.2); return; }
       if (st.mode === "travel") { st.dur = Math.min(st.dur, st.t + 0.7); return; }
       if (st.i < STOPS - 1) travelTo(st.i + 1);
     },
@@ -860,7 +887,7 @@ export function createCave(THREE, o) {
     pointer(x, y, on) { ptr.tx = clamp(x, -1, 1); ptr.ty = clamp(y, -1, 1); ptr.onT = on ? 1 : 0; },
     pause(p) { st.paused = !!p; },
     resize(w, h) { Wd = w; Ht = h; dpr = Math.min(dpr, Math.max(0.6, budget())); dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6; layout(); },
-    state() { return { mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, paused: st.paused }; },
+    state() { return { mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, outT: st.outT, paused: st.paused }; },
     layers: { floor: () => floorMesh, roof: () => roofMesh, rock: () => rockPts, trail: () => trailPts, fx: () => fxPts, dust: () => dustPts, swarm: () => swarmPts, bloom: (b) => { bloomOn = b; } },
     info() { return { tier: tier.name, dpr, bloom: bloomOn, rock: rock.n, motes: mn, buildMs: Math.round(tBuild), glints: rock.glints.length }; },
     dispose() {

@@ -3037,7 +3037,7 @@
         stack.querySelector(".cave").addEventListener("click", () => go({}));
         [btn, stack].forEach((el) => { el.addEventListener("pointerenter", warmUp, { passive: true }); el.addEventListener("focusin", warmUp); });
         const m = /[?&]cave=(\d)/.exec(location.search);
-        if (m) { const n = +m[1]; go(n > 1 ? { at: n - 1, t: 2.5, still: /[?&]still=1\b/.test(location.search) } : {}); }
+        if (m) { const n = +m[1], tm = /[?&]t=([\d.]+)/.exec(location.search); go(n > 1 ? { at: n - 1, t: tm ? +tm[1] : 2.5, still: /[?&]still=1\b/.test(location.search) } : {}); }
       })();
     </script>
     <script>
