@@ -1,0 +1,875 @@
+/* The cave: the Map, walked. The drawing on the home page raised into three dimensions: its wall becomes a domed
+   cave drawn in faint blue points, sloping down into the dark, with the six chambers where the drawing's markers are
+   and the side passages where its feelers reach. The gold swarm goes first. Where it passes, the walls light up, and
+   they stay lit in cool blue: the memory it leaves behind, like the slime mold's. Ahead is dark.
+
+   The visitor is carried, never steered. The swarm stops in each chamber for a few seconds (a timer the page shows),
+   does that chamber's one thing (light falling in, a sonar sweep down a side passage, glints in the rock, two marks
+   of danger, a torch, the daylight of the way out), then moves on. The pointer is a lantern: it lights the rock near
+   it, the swarm leans toward it, and the view turns a little to follow. At the way out the eye rises through the rock
+   until the whole cave lies below, and the path it walked is the Map.
+
+   Small shaders of our own on three.js (passed in), and the Talk to Kyle ride's light chain (portal/journey.js): a
+   guard against bad pixels, bloom, and a finish of vignette, shoulder and grain. No textures, no network, nothing
+   stored. Quality is picked from what the GPU can do and the size of the screen, then only ever steps down.
+
+   createCave(THREE, { canvas, width, height, dpr, allowSoftware, onStage, onFail })
+   returns { start, step, next, prev, go, pointer, pause, resize, dispose, state, info }. */
+import { WALL } from "./cave-plan.js";
+import { rng, QUAD_VS, PRE_FS, DOWN_FS, UP_FS, FINISH_FS } from "./journey.js";
+
+const K = 0.06;          /* metres per unit of the drawing (600 x 760): the passage is 4 to 6 m wide */
+const DROP = 0.07;       /* the floor falls this much per metre forward: deeper as you go */
+const EYE = 1.45, HEAD_H = 1.35;
+const LAG = 62;          /* how far (drawing units) the eye follows behind the swarm */
+export const DWELL = 7.5; /* seconds in each chamber */
+const STOPS = 6;
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const mix = (a, b, k) => a + (b - a) * k;
+const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+
+/* the drawing's trail (#seg0..5) and side passages (#feel1..5), as cubic curves */
+const SEGS = [
+  [300, -30, 300, 20, 300, 60, 300, 90],
+  [300, 90, 300, 150, 200, 150, 165, 215],
+  [165, 215, 130, 280, 380, 260, 425, 335],
+  [425, 335, 470, 410, 220, 390, 175, 462],
+  [175, 462, 130, 535, 380, 515, 415, 585],
+  [415, 585, 450, 650, 300, 630, 300, 690],
+];
+const FEELERS = [
+  [300, 90, 250, 96, 208, 66, 170, 80],
+  [165, 215, 120, 225, 90, 180, 58, 198],
+  [425, 335, 480, 320, 515, 282, 548, 294],
+  [175, 462, 120, 470, 95, 520, 60, 526],
+  [415, 585, 470, 570, 515, 612, 546, 640],
+];
+const bez = (c, t) => {
+  const u = 1 - t, a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t;
+  return [a * c[0] + b * c[2] + d * c[4] + e * c[6], a * c[1] + b * c[3] + d * c[5] + e * c[7]];
+};
+
+/* ---------- the path, resampled evenly: from outside the mouth, through the six chambers, out ---------- */
+const DS = 2;
+const PATH = (() => {
+  const raw = [];
+  const line = (x0, y0, x1, y1) => { for (let i = 0; i < 40; i++) raw.push([mix(x0, x1, i / 40), mix(y0, y1, i / 40)]); };
+  line(300, -150, 300, -30);
+  const ends = [];
+  SEGS.forEach((c) => { for (let i = 0; i < 80; i++) raw.push(bez(c, i / 80)); ends.push(raw.length); });
+  line(300, 690, 300, 840); raw.push([300, 840]);
+  const cum = [0];
+  for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+  const stopS = ends.map((e) => cum[e]);  /* each segment's last point is its chamber */
+  const L = cum[cum.length - 1], n = Math.floor(L / DS) + 1;
+  const X = new Float32Array(n), Y = new Float32Array(n);
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    const s = i * DS;
+    while (j < cum.length - 2 && cum[j + 1] < s) j++;
+    const k = clamp((s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), 0, 1);
+    X[i] = mix(raw[j][0], raw[j + 1][0], k); Y[i] = mix(raw[j][1], raw[j + 1][1], k);
+  }
+  return { X, Y, n, L, stopS };
+})();
+function at(s) {
+  const f = clamp(s / DS, 0, PATH.n - 1.001), i = Math.floor(f), k = f - i;
+  return [mix(PATH.X[i], PATH.X[i + 1], k), mix(PATH.Y[i], PATH.Y[i + 1], k)];
+}
+const base = (y) => -y * K * DROP;
+const W = (V3, x, y, h) => new V3((x - 300) * K, base(y) + h, y * K);
+export const STOP_S = PATH.stopS;
+
+/* ---------- the plan: a coarse field over the drawing, computed once (about 30 ms) ----------
+   For each cell: how far inside the wall it is (negative outside), the nearest point of the trail, and whether it
+   belongs to a side passage (and how far along it). */
+function buildField() {
+  const NP = WALL.length / 2, PX = new Float32Array(NP), PY = new Float32Array(NP);
+  for (let i = 0; i < NP; i++) { PX[i] = WALL[2 * i]; PY[i] = WALL[2 * i + 1]; }
+  const X0 = 30, Y0 = -70, CS = 4, NX = Math.ceil((590 - X0) / CS) + 1, NY = Math.ceil((850 - Y0) / CS) + 1;
+  const D = new Float32Array(NX * NY), S = new Float32Array(NX * NY), FK = new Uint8Array(NX * NY), FP = new Float32Array(NX * NY);
+  const fs = FEELERS.map((c) => { const p = []; for (let i = 0; i <= 32; i++) p.push(bez(c, i / 32)); return p; });
+  const stops = SEGS.map((c) => [c[6], c[7]]);
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const x = X0 + i * CS, y = Y0 + j * CS;
+    let inside = false, md = 1e9;
+    for (let a = 0, b = NP - 1; a < NP; b = a++) {
+      const ax = PX[a], ay = PY[a], bx = PX[b], by = PY[b];
+      if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+      const ex = bx - ax, ey = by - ay, t = clamp(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1), 0, 1);
+      const dx = ax + ex * t - x, dy = ay + ey * t - y, d = dx * dx + dy * dy;
+      if (d < md) md = d;
+    }
+    const c = j * NX + i;
+    D[c] = inside ? Math.sqrt(md) : -Math.sqrt(md);
+    if (D[c] < -10) { S[c] = 0; continue; }
+    let bs = 0, bd = 1e9;
+    for (let p = 0; p < PATH.n; p += 2) { const dx = PATH.X[p] - x, dy = PATH.Y[p] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; bs = p * DS; } }
+    S[c] = bs;
+    let fk = 0, fp = 0, fd = bd * 0.6;
+    for (let k = 0; k < 5; k++) {
+      const st = stops[k];
+      if (Math.hypot(x - st[0], y - st[1]) < 34) continue;
+      for (let q = 0; q <= 32; q++) { const dx = fs[k][q][0] - x, dy = fs[k][q][1] - y, d = dx * dx + dy * dy; if (d < fd) { fd = d; fk = k + 1; fp = q / 32; } }
+    }
+    FK[c] = fk; FP[c] = fp;
+  }
+  { /* one soft pass over the field inside the cave, so the drawn contours bend instead of kinking */
+    const T = new Float32Array(D);
+    for (let j = 1; j < NY - 1; j++) for (let i = 1; i < NX - 1; i++) {
+      const c = j * NX + i;
+      if (T[c] < -8) continue;
+      D[c] = (T[c] * 4 + T[c - 1] + T[c + 1] + T[c - NX] + T[c + NX]) / 8;
+    }
+  }
+  const look = (x, y) => clamp(Math.round((x - X0) / CS), 0, NX - 1) + clamp(Math.round((y - Y0) / CS), 0, NY - 1) * NX;
+  const dist = (x, y) => {
+    const fx = clamp((x - X0) / CS, 0, NX - 1.001), fy = clamp((y - Y0) / CS, 0, NY - 1.001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+    const c = j * NX + i;
+    return mix(mix(D[c], D[c + 1], u), mix(D[c + NX], D[c + NX + 1], u), v);
+  };
+  /* walk the wall for its points, with the inward normal at each */
+  const edges = [], cumL = [0];
+  for (let a = 0; a < NP; a++) {
+    const b = (a + 1) % NP, l = Math.hypot(PX[b] - PX[a], PY[b] - PY[a]);
+    edges.push(a); cumL.push(cumL[cumL.length - 1] + l);
+  }
+  let area = 0;
+  for (let a = 0, b = NP - 1; a < NP; b = a++) area += (PX[b] - PX[a]) * (PY[b] + PY[a]);
+  const sgn = area > 0 ? 1 : -1;
+  const wallAt = (u) => {
+    const L = u * cumL[NP];
+    let lo = 0, hi = NP;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cumL[m] <= L) lo = m; else hi = m; }
+    const a = lo, b = (a + 1) % NP, k = (L - cumL[a]) / Math.max(1e-6, cumL[a + 1] - cumL[a]);
+    const ex = PX[b] - PX[a], ey = PY[b] - PY[a], el = Math.hypot(ex, ey) || 1;
+    let nx = (-ey / el) * sgn, ny = (ex / el) * sgn;
+    const x = mix(PX[a], PX[b], k), y = mix(PY[a], PY[b], k);
+    if (dist(x + nx * 4, y + ny * 4) < dist(x - nx * 4, y - ny * 4)) { nx = -nx; ny = -ny; }
+    return [x, y, nx, ny];
+  };
+  return { look, dist, D, NX, NY, X0, Y0, CS, S, FK, FP, wallAt, bounds: [Math.min(...PX), Math.max(...PX), Math.min(...PY), Math.max(...PY)] };
+}
+
+/* the ceiling: higher in the chambers, with a gentle dome */
+const chamberAt = (x, y) => { let c = 0; for (const s of SEGS) c = Math.max(c, sm(80, 26, Math.hypot(x - s[6], y - s[7]))); return c; };
+const D0 = 30; /* how far in from the wall the rock curves up into the roof (drawing units) */
+const rockN = (wx, wz) => Math.sin(wx * 1.7 + Math.sin(wz * 1.3)) * Math.sin(wz * 1.9 + wx * 0.7) * 0.5 + Math.sin(wx * 4.1 - wz * 3.7) * 0.2;
+/* the roof over a point of the plan, d units in from the wall: up the wall, over into the dome */
+function roofH(x, y, d) {
+  if (d <= 0) return 0;
+  const hc = 2.5 + 1.7 * chamberAt(x, y);
+  return hc * Math.sqrt(Math.min(d / D0, 1)) + 0.5 * sm(D0, D0 + 50, d) + 0.26 * rockN((x - 300) * K, y * K) * sm(0, 14, d);
+}
+/* the skylight over the first chamber, where light falls in (the drawing's shaft) */
+const HOLE = [300, 34, 24];
+
+/* the shell: the floor and the roof as two surfaces over the plan's grid */
+function buildShell(THREE, F) {
+  const { D, NX, NY, X0, Y0, CS } = F;
+  const make = (roof) => {
+    const pos = new Float32Array(NX * NY * 3), info = new Float32Array(NX * NY * 4);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const c = j * NX + i, x = X0 + i * CS, y = Y0 + j * CS, d = D[c];
+      const wx = (x - 300) * K, wz = y * K;
+      const h = roof ? roofH(x, y, d) : 0.05 * rockN(wx * 1.7, wz * 1.7) + 0.1 * sm(10, 0, d);
+      pos[c * 3] = wx; pos[c * 3 + 1] = base(y) + h; pos[c * 3 + 2] = wz;
+      info[c * 4] = F.S[c]; info[c * 4 + 1] = F.FK[c]; info[c * 4 + 2] = F.FP[c]; info[c * 4 + 3] = d;
+    }
+    const idx = [];
+    for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
+      const a = j * NX + i, b = a + 1, c = a + NX, e = c + 1;
+      if (Math.max(D[a], D[b], D[c], D[e]) <= 0) continue;
+      idx.push(a, c, b, b, c, e);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("aInfo", new THREE.BufferAttribute(info, 4));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    /* the roof faces down into the cave, the floor up */
+    const nrm = g.getAttribute("normal").array;
+    let sy = 0; for (let k = 1; k < nrm.length; k += 3) sy += nrm[k];
+    if ((roof && sy > 0) || (!roof && sy < 0)) for (let k = 0; k < nrm.length; k++) nrm[k] = -nrm[k];
+    return g;
+  };
+  return { floor: make(false), roof: make(true) };
+}
+
+function buildRock(F, count, R) {
+  const P = new Float32Array(count * 3), INFO = new Float32Array(count * 4), KC = new Float32Array(count * 2), N = new Float32Array(count * 3);
+  const [x0, x1, y0, y1] = F.bounds;
+  let i = 0, guard = 0;
+  const glints = [];
+  while (i < count && guard++ < count * 40) {
+    const r = R();
+    let x, y, h, kind, cc, nx = 0, ny = 1, nz = 0;
+    if (r < 0.56) {
+      /* wall: up from the floor and over into the roof; a third of them on contour heights, so lines show */
+      const w = F.wallAt(R());
+      const v = R();
+      const t = D0 * v * v;
+      x = w[0] + w[2] * t; y = w[1] + w[3] * t;
+      h = roofH(x, y, Math.max(t, 0.01));
+      if (R() < 0.2) { h = Math.round(h / 0.42) * 0.42; if (h <= 0.01) h = 0.42; }
+      kind = 1; cc = h / 0.42;
+      const up = v * v, l = Math.hypot(w[2] * (1 - up), up, w[3] * (1 - up)) || 1;
+      nx = (w[2] * (1 - up)) / l; ny = -up / l; nz = (w[3] * (1 - up)) / l;
+    } else {
+      x = mix(x0, x1, R()); y = mix(y0, y1, R());
+      const d = F.dist(x, y);
+      if (d <= 2) continue;
+      if (r < 0.84) {
+        if (d < D0) continue;
+        h = roofH(x, y, d);
+        kind = 2; cc = d / 9; ny = -1;
+      } else {
+        h = 0.03 * R();
+        kind = 0; cc = d / 7;
+        if (R() < 0.3) { /* floor contours: lines a constant distance from the wall */
+          const k = Math.round(d / 7) * 7;
+          if (k > 2 && Math.abs(k - d) < 2.5) cc = k / 7;
+        }
+      }
+    }
+    const wx = (x - 300) * K, wz = y * K;
+    if (Math.hypot(x - HOLE[0], y - HOLE[1]) < HOLE[2] && kind === 2) continue;
+    const wy = base(y) + (kind === 0 ? 0.05 * rockN(wx * 1.7, wz * 1.7) + 0.1 * sm(10, 0, F.dist(x, y)) : h);
+    const push = -0.07;
+    const c = F.look(x, y);
+    P[i * 3] = wx - nx * push; P[i * 3 + 1] = wy - ny * push; P[i * 3 + 2] = wz - nz * push;
+    /* a little roughness in the facing, so lit rock breaks up like stone */
+    const jx = nx + 0.35 * Math.sin(wx * 5.1 + wz * 2.3), jy = ny + 0.35 * Math.sin(wz * 4.3 + h * 3.1), jz = nz + 0.35 * Math.sin(h * 5.7 + wx * 1.9), jl = Math.hypot(jx, jy, jz) || 1;
+    N[i * 3] = jx / jl; N[i * 3 + 1] = jy / jl; N[i * 3 + 2] = jz / jl;
+    INFO[i * 4] = F.S[c]; INFO[i * 4 + 1] = F.FK[c]; INFO[i * 4 + 2] = F.FP[c]; INFO[i * 4 + 3] = R();
+    KC[i * 2] = cc; KC[i * 2 + 1] = kind;
+    if (kind === 1 && h > 0.7 && h < 2.3 && Math.hypot(x - 425, y - 335) < 78 && glints.length < 7 && R() < 0.02) glints.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]);
+    i++;
+  }
+  return { P, INFO, KC, N, n: i, glints };
+}
+
+/* ---------- shaders ---------- */
+/* the rock: dark stone, lit by the swarm's gold, the lantern, the torch and the daylight; and the lines of the
+   drawing in it (strata up the walls, rings across the floor a constant distance from the wall), which glow in
+   cool blue wherever the swarm has been */
+const SHELL_VS = `
+attribute vec4 aInfo;   /* nearest trail point, side passage, how far along it, distance in from the wall */
+varying vec3 vW; varying vec3 vN; varying vec4 vInfo; varying float vDist;
+void main(){
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz; vN = normal; vInfo = aInfo;
+  vec4 mv = viewMatrix * w;
+  vDist = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const SHELL_FS = `
+uniform float uKind, uHeadS, uTime, uFog, uSeeAll, uRoofCut, uLamp, uMem, uDrop;
+uniform vec4 uFeelA; uniform float uFeelB;
+uniform vec3 uHead, uSonarC, uTorchP, uExitP, uLampDir, uMemCol, uHole;
+uniform vec4 uFx, uSky;
+varying vec3 vW; varying vec3 vN; varying vec4 vInfo; varying float vDist;
+float lineAt(float x, float w){
+  float fw = max(fwidth(x), 1e-4);
+  float g = abs(fract(x - 0.5) - 0.5);
+  return (1.0 - smoothstep(w * fw, (w + 1.2) * fw, g)) * (1.0 - smoothstep(0.12, 0.35, fw));
+}
+void main(){
+  float hl = vW.y + vW.z * uDrop;
+  if (vInfo.w < 0.0 && (uKind < 0.5 || uRoofCut < 20.0)) discard;
+  if (uKind > 0.5) {
+    if (hl > uRoofCut) discard;
+    if (length(vW.xz - uHole.xy) < uHole.z) discard;
+  }
+  vec3 n = normalize(vN);
+  /* the outside of the rock (seen through the skylight) is night */
+  if (uKind > 0.5 && dot(n, cameraPosition - vW) < 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  float fi = vInfo.y;
+  float fr = fi < 0.5 ? 0.0 : fi < 1.5 ? uFeelA.x : fi < 2.5 ? uFeelA.y : fi < 3.5 ? uFeelA.z : fi < 4.5 ? uFeelA.w : uFeelB;
+  float seen = fi > 0.5 ? smoothstep(vInfo.z - 0.12, vInfo.z, fr) : smoothstep(vInfo.x - 70.0, vInfo.x - 20.0, uHeadS);
+  seen = max(seen, uSeeAll);
+  float line = uKind < 0.5 ? lineAt(vInfo.w / 7.0, 0.5) * smoothstep(2.0, 5.0, vInfo.w) : lineAt(hl / 0.42, 0.5) * smoothstep(0.15, 0.4, hl);
+  vec3 L = uHead - vW; float dl2 = dot(L, L); L *= inversesqrt(max(dl2, 1e-4));
+  float lam = max(dot(n, L), 0.0);
+  float dl = sqrt(dl2);
+  vec3 col = vec3(1.0, 0.58, 0.22) * (lam * lam * 0.7 + lam * 0.3) * 0.75 * exp(-0.78 * dl);
+  col += vec3(0.03, 0.04, 0.1) * seen * 0.25;
+  vec3 V = cameraPosition - vW; float vd2 = dot(V, V); V *= inversesqrt(max(vd2, 1e-4));
+  float cone = max(dot(-V, uLampDir), 0.0); cone *= cone; cone *= cone; cone *= cone; cone *= cone;
+  col += vec3(1.0, 0.86, 0.62) * uLamp * cone * max(dot(n, V), 0.0) * 0.7 / (1.0 + vd2 * 0.06);
+  vec3 T = uTorchP - vW; float td2 = dot(T, T); T *= inversesqrt(max(td2, 1e-4));
+  col += vec3(1.0, 0.55, 0.22) * uFx.z * (0.86 + 0.14 * sin(uTime * 9.0) * sin(uTime * 5.3)) * max(dot(n, T), 0.0) * 0.55 * exp(-0.55 * sqrt(td2));
+  vec3 E = uExitP - vW; float ed2 = dot(E, E); E *= inversesqrt(max(ed2, 1e-4));
+  col += vec3(1.0, 0.93, 0.8) * uFx.w * (0.25 + 0.75 * max(dot(n, E), 0.0)) * 1.6 / (1.0 + ed2 * 0.08);
+  vec3 S = uSky.xyz - vW; float sk2 = dot(S, S); S *= inversesqrt(max(sk2, 1e-4));
+  col += vec3(0.55, 0.68, 1.0) * uSky.w * max(dot(n, S), 0.0) * pow(max(S.y, 0.0), 3.0) * 0.9 * exp(-0.16 * sqrt(sk2));
+  col *= 0.45; /* dark stone: the light pools, the shadows stay deep (Rembrandt, not a lit room) */
+  float sd = length(vW - uSonarC), sr = sd - uFx.x;
+  col += vec3(0.42, 0.74, 1.0) * uFx.y * exp(-sr * sr * 4.0) * exp(-sd * 0.04) * (0.2 + 0.8 * line) * 0.6;
+  col += uMemCol * seen * line * 0.15 * uMem * (0.3 + 0.7 * exp(-vDist * 0.08));
+  col += vec3(1.0, 0.74, 0.4) * line * (0.1 + lam) * 0.4 * exp(-0.6 * dl);
+  if (uKind > 0.5 && uRoofCut < 20.0) col += uMemCol * 1.8 * (1.0 - smoothstep(0.0, 0.12, uRoofCut - hl));
+  col *= exp(-vDist * uFog);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+const ROCK_VS = `
+attribute vec4 aInfo;   /* nearest trail point (drawing units), side passage (0 none, 1..5), how far along it, random */
+attribute vec2 aKC;     /* contour coordinate, kind (0 floor, 1 wall, 2 roof) */
+attribute vec3 aN;      /* which way the rock faces */
+uniform float uHeadS, uTime, uScale, uPxCap, uFog, uSeeAll, uSize, uAspect, uLamp, uMem;
+uniform vec4 uFeelA; uniform float uFeelB;
+uniform vec3 uHead, uSonarC, uTorchP, uExitP;
+uniform vec4 uFx;       /* sonar radius (m), sonar strength, torch, daylight */
+uniform vec2 uLampNdc;
+varying vec3 vCol;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  float dist = -mv.z;
+  gl_Position = projectionMatrix * mv;
+  float fi = aInfo.y;
+  float fr = fi < 0.5 ? 0.0 : fi < 1.5 ? uFeelA.x : fi < 2.5 ? uFeelA.y : fi < 3.5 ? uFeelA.z : fi < 4.5 ? uFeelA.w : uFeelB;
+  float seen = fi > 0.5 ? smoothstep(aInfo.z - 0.12, aInfo.z, fr) : smoothstep(aInfo.x - 70.0, aInfo.x - 20.0, uHeadS);
+  seen = max(seen, uSeeAll);
+  float c = abs(fract(aKC.x) - 0.5) * 2.0;
+  float line = smoothstep(0.84, 0.98, c);
+  float fog = exp(-max(dist, 0.0) * uFog);
+  vec3 toCam = normalize(cameraPosition - position);
+  float face = 0.25 + 0.75 * max(dot(aN, toCam), 0.0);
+  vec3 mem = vec3(0.26, 0.36, 0.92) * seen * 0.03 * uMem * face * (aKC.y < 0.5 ? 0.45 : 1.0);
+  vec3 dh = uHead - position;
+  float prox = exp(-dot(dh, dh) * 0.07);
+  float lam = max(dot(aN, normalize(dh)), 0.0);
+  vec3 gold = vec3(1.0, 0.7, 0.32) * prox * (0.08 + 1.25 * lam) * (0.7 + 0.5 * line);
+  vec2 ndc = gl_Position.xy / max(gl_Position.w, 1e-3);
+  vec2 ld = (ndc - uLampNdc) * vec2(uAspect, 1.0);
+  float lamp = uLamp * exp(-dot(ld, ld) * 10.0) * exp(-max(dist, 0.0) * 0.1) * (0.3 + 0.7 * max(dot(aN, toCam), 0.0)) * (0.6 + 0.4 * line);
+  float sr = length(position - uSonarC) - uFx.x;
+  float sonar = uFx.y * exp(-sr * sr * 5.0) * exp(-length(position - uSonarC) * 0.05);
+  vec3 dt = position - uTorchP;
+  float torch = uFx.z * exp(-dot(dt, dt) * 0.05) * (0.1 + 0.9 * max(dot(aN, normalize(-dt)), 0.0)) * (0.86 + 0.14 * sin(uTime * 9.0 + aInfo.w * 6.0) * sin(uTime * 5.3));
+  float ex = uFx.w * exp(-length(position - uExitP) * 0.2);
+  vCol = mem * fog + gold * 1.05 + vec3(1.0, 0.85, 0.6) * lamp * 0.6 + vec3(0.42, 0.74, 1.0) * sonar * 0.9
+       + vec3(1.0, 0.6, 0.28) * torch * 0.9 + vec3(1.0, 0.92, 0.76) * ex * 0.8;
+  float sz = 0.011 * (0.7 + 0.6 * aInfo.w) * (1.0 + 0.4 * line) * uSize * (aKC.y < 0.5 ? 0.8 : 1.0);
+  float px = sz * uScale / max(dist, 0.05);
+  vCol *= min(1.0, px * px) * smoothstep(0.6, 1.8, dist);
+  gl_PointSize = clamp(px, 1.0, uPxCap);
+  if (max(vCol.r, max(vCol.g, vCol.b)) < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+const DOT_FS = `
+varying vec3 vCol;
+void main(){
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(q, q);
+  if (r > 1.0) discard;
+  float f = 1.0 - r;
+  gl_FragColor = vec4(vCol * f * f, 1.0);
+}`;
+
+const SWARM_VS = `
+attribute vec4 aSeed;
+uniform vec3 uHead, uVel, uLean, uFA, uFB, uFC, uFD, uGoal;
+uniform float uTime, uScale, uPxCap, uProbe, uProbeW, uSpread, uGoalW, uGlow;
+varying float vB;
+vec3 bez(float t){ float u = 1.0 - t; return u*u*u*uFA + 3.0*u*u*t*uFB + 3.0*u*t*t*uFC + t*t*t*uFD; }
+void main(){
+  float dir = aSeed.y < 0.5 ? -1.0 : 1.0;
+  float a = aSeed.x * 6.2831 + uTime * (0.22 + 0.5 * aSeed.w) * dir;
+  float e = acos(clamp(2.0 * aSeed.y - 1.0, -1.0, 1.0));
+  float r = uSpread * (0.12 + 0.9 * pow(max(aSeed.z, 1e-4), 0.7));
+  vec3 off = vec3(sin(e) * cos(a), cos(e) * 0.55, sin(e) * sin(a)) * r;
+  off += 0.3 * uSpread * vec3(sin(uTime * 1.3 + aSeed.y * 31.0), sin(uTime * 1.1 + aSeed.z * 27.0), sin(uTime * 0.9 + aSeed.x * 23.0));
+  off.y += 0.38 * uSpread * sin(off.x * 2.6 / uSpread + uTime * 1.4 + off.z * 1.3);
+  off.xz += 0.25 * uSpread * vec2(sin(off.y * 3.0 + uTime * 1.1), cos(off.y * 2.4 - uTime * 0.9));
+  off += uVel * (aSeed.w - 0.62) * 0.6;
+  vec3 p = uHead + off + uLean * (0.35 + 0.65 * aSeed.z);
+  float pm = step(aSeed.w, 0.16);
+  float reach = uProbe * (0.5 + 0.5 * aSeed.x);
+  vec3 pp = bez(reach) + (0.18 + 0.4 * aSeed.y) * vec3(sin(uTime * 2.0 + aSeed.x * 40.0), 0.6 * sin(uTime * 1.7 + aSeed.y * 40.0), cos(uTime * 2.3 + aSeed.z * 40.0));
+  p = mix(p, pp, pm * uProbeW);
+  float gm = step(0.16, aSeed.w) * step(aSeed.w, 0.42);
+  vec3 gp = uGoal + normalize(off + 1e-3) * (0.35 + 0.5 * aSeed.z);
+  p = mix(p, gp, gm * uGoalW);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float px = 0.017 * (0.6 + 0.8 * aSeed.y) * uScale / max(-mv.z, 0.05);
+  gl_PointSize = clamp(px, 1.0, uPxCap * 1.5);
+  vB = uGlow * (0.55 + 0.45 * sin(uTime * 3.0 + aSeed.x * 50.0)) * min(1.0, px * px);
+}`;
+const SWARM_FS = `
+varying float vB;
+void main(){
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(q, q);
+  if (r > 1.0) discard;
+  float f = 1.0 - r;
+  vec3 c = mix(vec3(1.0, 0.52, 0.14), vec3(1.0, 0.84, 0.5), f * f);
+  gl_FragColor = vec4(c * f * f * vB, 1.0);
+}`;
+
+/* the trail of light the swarm leaves on the floor: the Map's own gold line */
+const TRAIL_VS = `
+attribute float aS;
+uniform float uHeadS, uScale, uPxCap, uFog, uTrail, uTSize;
+varying vec3 vCol;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float on = smoothstep(aS - 4.0, aS + 4.0, uHeadS);
+  float hot = exp(-max(uHeadS - aS, 0.0) * 0.03);
+  float dist = max(-mv.z, 0.05);
+  float px = 0.035 * uTSize * uScale / dist;
+  vCol = vec3(1.0, 0.76, 0.38) * on * (0.10 + 0.5 * hot) * uTrail * exp(-dist * uFog * 0.7) * min(1.0, px * px);
+  gl_PointSize = clamp(px, 1.0, uPxCap);
+  if (on < 0.001) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+/* the chambers' lights: glints in the rock, two marks of danger, the torch, the daylight of the way out, and the
+   light falling in at the mouth */
+const FX_VS = `
+attribute vec2 aKS;     /* kind (0 glint, 1 danger, 2 torch, 3 daylight, 4 mouth), size (m) */
+attribute float aPh;
+uniform vec4 uAmp; uniform float uMouth, uTime, uScale, uPxCap;
+varying vec3 vCol; varying float vKind;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float k = aKS.x;
+  float amp = k < 0.5 ? uAmp.x * (0.55 + 0.45 * sin(uTime * 2.2 + aPh * 6.0)) : k < 1.5 ? uAmp.y * (0.6 + 0.4 * sin(uTime * 3.4 + aPh)) :
+              k < 2.5 ? uAmp.z * (0.85 + 0.15 * sin(uTime * 11.0 + aPh) * sin(uTime * 4.3)) : k < 3.5 ? uAmp.w : uMouth;
+  vec3 col = k < 0.5 ? vec3(1.0, 0.9, 0.62) : k < 1.5 ? vec3(1.0, 0.36, 0.18) : k < 2.5 ? vec3(1.0, 0.62, 0.26) : k < 3.5 ? vec3(1.0, 0.94, 0.8) : vec3(0.62, 0.74, 1.0);
+  vCol = col * amp; vKind = k;
+  gl_PointSize = clamp(aKS.y * uScale / max(-mv.z, 0.05), 1.0, 900.0);
+  if (amp < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+const FX_FS = `
+varying vec3 vCol; varying float vKind;
+void main(){
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = length(q);
+  if (r > 1.0) discard;
+  float g = exp(-r * r * 9.0);
+  float v = g;
+  if (vKind < 0.5) { float s = max(1.0 - abs(q.x) * 14.0, 0.0) * (1.0 - abs(q.y)) + max(1.0 - abs(q.y) * 14.0, 0.0) * (1.0 - abs(q.x)); v = g + 0.5 * s * s; }
+  else if (vKind < 1.5) { float ring = exp(-pow(abs(r - 0.55) * 9.0, 2.0)); v = g * 0.7 + ring * 0.6; }
+  else if (vKind > 2.5) { v = exp(-r * r * 3.0) * 0.8 + g * 0.6; }
+  gl_FragColor = vec4(vCol * v * (1.0 - r), 1.0);
+}`;
+
+const DUST_VS = `
+attribute vec4 aSeed;
+uniform vec3 uCam, uHead; uniform float uTime, uScale, uPxCap, uDust;
+varying vec3 vCol;
+void main(){
+  vec3 box = vec3(9.0, 5.0, 9.0);
+  vec3 p = aSeed.xyz * box + vec3(sin(uTime * 0.1 + aSeed.w * 9.0), sin(uTime * 0.07 + aSeed.w * 5.0) * 0.5 - uTime * 0.03, cos(uTime * 0.09 + aSeed.w * 7.0));
+  p = uCam + mod(p - uCam + box * 0.5, box) - box * 0.5;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float d = max(-mv.z, 0.05);
+  float px = 0.008 * uScale / d;
+  vec3 h = p - uHead;
+  float prox = exp(-dot(h, h) * 0.12);
+  vCol = (vec3(0.3, 0.38, 0.7) * 0.10 + vec3(1.0, 0.75, 0.4) * prox * 0.9) * uDust * min(1.0, px * px) * exp(-d * 0.15);
+  gl_PointSize = clamp(px, 1.0, uPxCap);
+}`;
+
+/* ---------- the cave ---------- */
+export function createCave(THREE, o) {
+  const V3 = THREE.Vector3;
+  let Wd = o.width, Ht = o.height;
+  const make = (strict) => new THREE.WebGLRenderer({
+    canvas: o.canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance",
+    failIfMajorPerformanceCaveat: strict,
+  });
+  let renderer, soft = false;
+  try { renderer = make(!o.allowSoftware); } catch (e) { renderer = make(false); soft = true; }
+  renderer.setClearColor(0x000000, 1); /* black: the finish turns light into the screen's colours, and a tinted clear would be lifted twice */
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.autoClear = false;
+  let broken = false;
+  if (renderer.debug) renderer.debug.onShaderError = () => { broken = true; };
+
+  const ext = renderer.extensions, gl2 = renderer.capabilities.isWebGL2;
+  const halfRT = gl2 && (ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float"));
+  const small = Math.min(Wd, Ht) < 620;
+  const tier = soft ? { name: "basic", rock: 50000, motes: 4096, dust: 400, levels: 0, dprMax: 1 }
+    : !small && halfRT ? { name: "high", rock: 170000, motes: 14336, dust: 1600, levels: 5, dprMax: 1.5 }
+    : halfRT ? { name: "mid", rock: 110000, motes: 9216, dust: 1000, levels: 5, dprMax: 1.5 }
+    : { name: "low", rock: 70000, motes: 6144, dust: 700, levels: 4, dprMax: 1.25 };
+  const DPR_STEPS = [0.6, 0.75, 1, 1.25, 1.5];
+  const PX_BUDGET = 3.6e6; /* the tank's lesson: past this many pixels the GPU works hard for nothing the eye sees */
+  const budget = () => Math.sqrt(PX_BUDGET / Math.max(1, Wd * Ht));
+  let dpr = Math.min(o.dpr || 1, tier.dprMax, Math.max(0.6, budget()));
+  dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6;
+  let bloomOn = tier.levels > 0;
+
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(62, Wd / Ht, 0.05, 400);
+  const R = rng(20261211);
+  const put = (obj) => { obj.frustumCulled = false; scene.add(obj); return obj; };
+  const glow = (vs, fs, uniforms) => new THREE.ShaderMaterial({
+    vertexShader: vs, fragmentShader: fs, uniforms, blending: THREE.AdditiveBlending, transparent: true, depthTest: true, depthWrite: false,
+  });
+  const uTime = { value: 0 }, uScale = { value: 800 }, uPxCap = { value: 4 }, uHeadS = { value: 0 }, uHead = { value: new V3() };
+  const uFog = { value: 0.05 };
+
+  /* the rock */
+  const t0 = performance.now();
+  const F = buildField();
+  const rock = buildRock(F, tier.rock, R);
+  const tBuild = performance.now() - t0;
+  const rg = new THREE.BufferGeometry();
+  rg.setAttribute("position", new THREE.BufferAttribute(rock.P.subarray(0, rock.n * 3), 3));
+  rg.setAttribute("aInfo", new THREE.BufferAttribute(rock.INFO.subarray(0, rock.n * 4), 4));
+  rg.setAttribute("aKC", new THREE.BufferAttribute(rock.KC.subarray(0, rock.n * 2), 2));
+  rg.setAttribute("aN", new THREE.BufferAttribute(rock.N.subarray(0, rock.n * 3), 3));
+  const rockU = {
+    uTime, uScale, uPxCap, uFog, uHeadS, uHead, uSeeAll: { value: 0 }, uSize: { value: 1 }, uAspect: { value: Wd / Ht },
+    uLamp: { value: 0 }, uLampNdc: { value: new THREE.Vector2(0, 0) }, uMem: { value: 1 },
+    uFeelA: { value: new THREE.Vector4() }, uFeelB: { value: 0 },
+    uSonarC: { value: new V3() }, uTorchP: { value: new V3() }, uExitP: { value: new V3() }, uFx: { value: new THREE.Vector4() },
+  };
+  const rockPts = put(new THREE.Points(rg, glow(ROCK_VS, DOT_FS, rockU)));
+
+  /* the shell */
+  const shell = buildShell(THREE, F);
+  const skyP = W(V3, HOLE[0], HOLE[1], 6.5);
+  const shellU = (kind) => ({
+    uKind: { value: kind }, uHeadS, uTime, uFog, uSeeAll: rockU.uSeeAll, uRoofCut: { value: 99 }, uLamp: rockU.uLamp, uMem: rockU.uMem, uDrop: { value: DROP },
+    uFeelA: rockU.uFeelA, uFeelB: rockU.uFeelB, uHead, uSonarC: rockU.uSonarC, uTorchP: rockU.uTorchP, uExitP: rockU.uExitP,
+    uLampDir: { value: new V3(0, 0, 1) }, uMemCol: { value: new THREE.Color(0.2, 0.3, 0.95) }, uHole: { value: new V3((HOLE[0] - 300) * K, HOLE[1] * K, HOLE[2] * K) }, uFx: rockU.uFx, uSky: { value: new THREE.Vector4(skyP.x, skyP.y, skyP.z, 0) },
+  });
+  const floorU = shellU(0), roofU = shellU(1);
+  roofU.uRoofCut = floorU.uRoofCut; roofU.uLampDir = floorU.uLampDir; roofU.uMemCol = floorU.uMemCol; roofU.uSky = floorU.uSky;
+  const shellMat = (u) => new THREE.ShaderMaterial({ vertexShader: SHELL_VS, fragmentShader: SHELL_FS, uniforms: u, side: THREE.DoubleSide, extensions: { derivatives: true } });
+  const floorMesh = put(new THREE.Mesh(shell.floor, shellMat(floorU)));
+  const roofMesh = put(new THREE.Mesh(shell.roof, shellMat(roofU)));
+
+  /* the trail */
+  const tn = Math.floor(PATH.L / 1.5);
+  const tp = new Float32Array(tn * 3), ts = new Float32Array(tn);
+  for (let i = 0; i < tn; i++) {
+    const s = i * 1.5, [x, y] = at(s), w = W(V3, x, y, 0.06);
+    tp[i * 3] = w.x; tp[i * 3 + 1] = w.y; tp[i * 3 + 2] = w.z; ts[i] = s;
+  }
+  const tg = new THREE.BufferGeometry();
+  tg.setAttribute("position", new THREE.BufferAttribute(tp, 3));
+  tg.setAttribute("aS", new THREE.BufferAttribute(ts, 1));
+  const trailU = { uHeadS, uScale, uPxCap, uFog, uTrail: { value: 1 }, uTSize: { value: 1 } };
+  const trailPts = put(new THREE.Points(tg, glow(TRAIL_VS, DOT_FS, trailU)));
+
+  /* the chambers' lights */
+  const fx = [];
+  const addFx = (v, kind, size) => fx.push([v.x, v.y, v.z, kind, size, R() * 6.28]);
+  rock.glints.forEach((g) => addFx(new V3(g[0], g[1], g[2]), 0, 0.22));
+  addFx(W(V3, mix(108, 175, 0.45), mix(496, 462, 0.45), 1.0), 1, 0.55);
+  addFx(W(V3, mix(218, 175, 0.3), mix(492, 462, 0.3), 0.8), 1, 0.45);
+  const torchP = W(V3, 428, 566, 1.25);
+  addFx(torchP, 2, 0.16); addFx(torchP, 2, 0.9);
+  const exitP = W(V3, 300, 812, 2.0);
+  const fg = new THREE.BufferGeometry();
+  fg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(fx.flatMap((f) => [f[0], f[1], f[2]])), 3));
+  fg.setAttribute("aKS", new THREE.BufferAttribute(new Float32Array(fx.flatMap((f) => [f[3], f[4]])), 2));
+  fg.setAttribute("aPh", new THREE.BufferAttribute(new Float32Array(fx.map((f) => f[5])), 1));
+  const fxU = { uTime, uScale, uPxCap, uAmp: { value: new THREE.Vector4() }, uMouth: { value: 0.5 } };
+  const fxPts = put(new THREE.Points(fg, glow(FX_VS, FX_FS, fxU)));
+  const eg = new THREE.BufferGeometry();
+  eg.setAttribute("position", new THREE.BufferAttribute(new Float32Array([exitP.x, exitP.y, exitP.z]), 3));
+  eg.setAttribute("aKS", new THREE.BufferAttribute(new Float32Array([3, 4.0]), 2));
+  eg.setAttribute("aPh", new THREE.BufferAttribute(new Float32Array([0]), 1));
+  const exitMat = glow(FX_VS, FX_FS, fxU); exitMat.depthTest = false;
+  put(new THREE.Points(eg, exitMat)).renderOrder = 5;
+
+  /* dust in the air, around the eye */
+  const dn = tier.dust, ds = new Float32Array(dn * 4);
+  for (let i = 0; i < dn * 4; i++) ds[i] = i % 4 === 3 ? R() : R() - 0.5;
+  const dg = new THREE.BufferGeometry();
+  dg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(dn * 3), 3));
+  dg.setAttribute("aSeed", new THREE.BufferAttribute(ds, 4));
+  const dustU = { uTime, uScale, uPxCap, uCam: { value: new V3() }, uHead, uDust: { value: 1 } };
+  const dustPts = put(new THREE.Points(dg, glow(DUST_VS, DOT_FS, dustU)));
+
+  /* the swarm */
+  const mn = tier.motes, ms = new Float32Array(mn * 4);
+  for (let i = 0; i < mn * 4; i++) ms[i] = R();
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(mn * 3), 3));
+  sg.setAttribute("aSeed", new THREE.BufferAttribute(ms, 4));
+  const swarmU = {
+    uTime, uScale, uPxCap, uHead, uVel: { value: new V3() }, uLean: { value: new V3() },
+    uFA: { value: new V3() }, uFB: { value: new V3() }, uFC: { value: new V3() }, uFD: { value: new V3() },
+    uProbe: { value: 0 }, uProbeW: { value: 0 }, uSpread: { value: 1 }, uGoal: { value: new V3() }, uGoalW: { value: 0 },
+    uGlow: { value: 0.24 * Math.sqrt(14336 / mn) },
+  };
+  const swarmPts = put(new THREE.Points(sg, glow(SWARM_VS, SWARM_FS, swarmU)));
+
+  /* ---------- light: the ride's chain ---------- */
+  const post = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false; post.add(quad);
+  const pass = (fs, uniforms, extra) => new THREE.ShaderMaterial(Object.assign({ vertexShader: QUAD_VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false }, extra || {}));
+  const preMat = pass(PRE_FS, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uThr: { value: 0.32 } });
+  const downMat = pass(DOWN_FS, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
+  const upMat = pass(UP_FS, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } }, { blending: THREE.AdditiveBlending, transparent: true });
+  const finMat = pass(FINISH_FS, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.7 }, uTime, uRes: { value: new THREE.Vector2(1, 1) } });
+  const rtOpts = { type: halfRT ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
+  const rtScene = new THREE.WebGLRenderTarget(1, 1, Object.assign({}, rtOpts, { depthBuffer: true }));
+  const mips = [];
+  for (let i = 0; i < Math.max(tier.levels, 1); i++) mips.push(new THREE.WebGLRenderTarget(1, 1, rtOpts));
+  function draw(mat, target, clear) { quad.material = mat; renderer.setRenderTarget(target); if (clear) renderer.clear(); renderer.render(post, postCam); }
+  function renderAll() {
+    renderer.setRenderTarget(rtScene);
+    renderer.clear();
+    renderer.render(scene, cam);
+    const n = tier.levels;
+    if (bloomOn && n) {
+      preMat.uniforms.tSrc.value = rtScene.texture;
+      preMat.uniforms.uTexel.value.set(1 / rtScene.width, 1 / rtScene.height);
+      draw(preMat, mips[0]);
+      for (let i = 1; i < n; i++) {
+        downMat.uniforms.tSrc.value = mips[i - 1].texture;
+        downMat.uniforms.uTexel.value.set(1 / mips[i - 1].width, 1 / mips[i - 1].height);
+        draw(downMat, mips[i]);
+      }
+      for (let i = n - 2; i >= 0; i--) {
+        upMat.uniforms.tSrc.value = mips[i + 1].texture;
+        upMat.uniforms.uTexel.value.set(1 / mips[i + 1].width, 1 / mips[i + 1].height);
+        draw(upMat, mips[i]);
+      }
+    }
+    finMat.uniforms.tScene.value = rtScene.texture;
+    finMat.uniforms.tBloom.value = mips[0].texture;
+    const b = finMat.uniforms.uBloom.value;
+    if (!bloomOn) finMat.uniforms.uBloom.value = 0;
+    draw(finMat, null, true);
+    finMat.uniforms.uBloom.value = b;
+  }
+  function sizes() {
+    const w = Math.max(1, Math.round(Wd * dpr)), h = Math.max(1, Math.round(Ht * dpr));
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    rtScene.setSize(w, h);
+    for (let i = 0; i < mips.length; i++) mips[i].setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1)));
+    finMat.uniforms.uRes.value.set(w, h);
+    uScale.value = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    uPxCap.value = 2.6 * dpr;
+  }
+  function layout() {
+    cam.aspect = Wd / Ht;
+    cam.fov = Wd / Ht < 0.8 ? 74 : 62;
+    cam.updateProjectionMatrix();
+    rockU.uAspect.value = Wd / Ht;
+    sizes();
+  }
+  layout();
+  try { renderer.compile(scene, cam); } catch (e) {} /* every program now, not mid-walk */
+
+  /* ---------- the walk: travel, dwell, travel ... and the rise at the way out ---------- */
+  const S_START = 235; /* the eye starts just inside the mouth, under the skylight's glow */
+  const st = { mode: "travel", i: 0, t: 0, from: S_START, to: STOP_S[0], dur: 3.4, paused: false, finale: -1 };
+  const feel = [0, 0, 0, 0, 0];
+  const lit = { glint: 0, danger: 0, torch: 0 };
+  let headS = S_START, camS = S_START - LAG, prevHead = null;
+  const look = new V3(), lookT = new V3(), camPos = new V3(), lean = new V3(), leanT = new V3();
+  const ptr = { x: 0, y: 0, tx: 0, ty: 0, on: 0, onT: 0 };
+  let T = 0, running = false;
+  const headAt = (s) => { const [x, y] = at(s); return W(V3, x, y, HEAD_H); };
+  const feelerW = (k) => FEELERS[k].reduce((acc, v, j) => { if (j % 2 === 0) acc.push(W(V3, v, FEELERS[k][j + 1], 1.25)); return acc; }, []);
+  const FW = FEELERS.map((_, k) => feelerW(k));
+  const focus = [FW[0][3], FW[1][3], FW[2][3], W(V3, 140, 494, 1.0), torchP, exitP];
+  camPos.copy(headAt(camS)).setY(headAt(camS).y + (EYE - HEAD_H));
+  look.copy(headAt(headS));
+
+  function travelTo(j) {
+    j = clamp(j, 0, STOPS - 1);
+    st.mode = "travel"; st.from = headS; st.to = STOP_S[j]; st.i = j; st.t = 0;
+    st.dur = 1.3 + Math.abs(st.to - st.from) / 150;
+    if (o.onStage) o.onStage(j, "travel");
+  }
+  function arrive() {
+    st.mode = "dwell"; st.t = 0; headS = STOP_S[st.i];
+    if (o.onStage) o.onStage(st.i, "dwell");
+  }
+
+  function update(dt) {
+    if (!st.paused) st.t += dt;
+    T += dt;
+    uTime.value = T;
+    if (st.mode === "travel") {
+      const u = clamp(st.t / st.dur, 0, 1);
+      headS = mix(st.from, st.to, ease(u));
+      if (u >= 1) arrive();
+    } else if (st.mode === "dwell" && st.i < STOPS - 1 && st.t >= DWELL) {
+      travelTo(st.i + 1);
+    }
+    const dwell = st.mode === "dwell" ? st.t : -1, i = st.i;
+
+    /* the chamber's one thing */
+    const probeOn = dwell >= 0 && i < 5;
+    const reach = probeOn ? sm(0.9, 3.0, dwell) * (1 - sm(4.6, 6.8, dwell)) : 0;
+    if (probeOn) {
+      feel[i] = Math.max(feel[i], sm(0.9, 3.0, dwell) * 1.15);
+      const f = FW[i];
+      swarmU.uFA.value.copy(f[0]); swarmU.uFB.value.copy(f[1]); swarmU.uFC.value.copy(f[2]); swarmU.uFD.value.copy(f[3]);
+    }
+    swarmU.uProbe.value = reach;
+    swarmU.uProbeW.value = probeOn ? sm(0.8, 1.3, dwell) * (1 - sm(6.2, 7.0, dwell)) : 0;
+    rockU.uFeelA.value.set(feel[0], feel[1], feel[2], feel[3]); rockU.uFeelB.value = feel[4];
+
+    const sonarT = i === 1 && dwell >= 0 ? dwell : -1;
+    const ring = (t0) => (sonarT >= t0 ? [((sonarT - t0) / 2.4) * 16, (1 - sm(0, 2.4, sonarT - t0)) * 1.4] : [0, 0]);
+    const r1 = ring(0.7), r2 = ring(2.6), rr = r2[1] > 0 && r2[1] >= r1[1] * 0.5 ? r2 : r1;
+    rockU.uSonarC.value.copy(headAt(STOP_S[1]));
+    if (i === 3 && dwell >= 0) lit.danger = Math.max(lit.danger, sm(0.8, 2.0, dwell));
+    if (i === 2 && dwell >= 0) lit.glint = Math.max(lit.glint, sm(1.0, 2.4, dwell));
+    if (i === 4 && dwell >= 0) lit.torch = Math.max(lit.torch, sm(0.9, 2.2, dwell));
+    const here = (k) => (st.i === k && st.mode === "dwell" ? 1 : 0.45);
+    const exitA = i === 5 ? (dwell >= 0 ? sm(0, 2.5, dwell) * (1 - 0.55 * sm(3, 8, dwell)) : 0.3) : 0;
+    rockU.uFx.value.set(rr[0], rr[1], lit.torch * 1.2, exitA * 1.4);
+    rockU.uTorchP.value.copy(torchP); rockU.uExitP.value.copy(exitP);
+    fxU.uAmp.value.set(lit.glint * here(2) * 1.6, lit.danger * here(3) * 1.3, lit.torch * 0.9, exitA * 1.5);
+    floorU.uSky.value.w = 0.55 + (i === 0 && dwell >= 0 ? 0.9 * sm(0.3, 1.8, dwell) : 0) - 0.35 * sm(STOP_S[0], STOP_S[2], headS);
+    const goalOn = dwell >= 0 && (i === 2 || i === 4) ? sm(1.2, 2.4, dwell) * (1 - sm(6.4, 7.2, dwell)) : 0;
+    swarmU.uGoal.value.copy(i === 4 ? torchP : (rock.glints[0] ? new V3(...rock.glints[0]) : headAt(STOP_S[2])));
+    swarmU.uGoalW.value = goalOn * 0.85;
+
+    /* the swarm's centre: a little ahead of the trail point, rising and settling */
+    const head = headAt(headS);
+    if (dwell >= 0 && i < 5) head.lerp(focus[i], 0.18 * sm(0.5, 2, dwell) * (1 - sm(5.8, 7.2, dwell)));
+    if (i === 5 && dwell >= 0) head.lerp(exitP, 0.35 * sm(0.5, 3.0, dwell));
+    head.y += 0.12 * Math.sin(T * 0.9);
+    if (prevHead) {
+      const v = head.clone().sub(prevHead).multiplyScalar(1 / Math.max(dt, 1e-3));
+      swarmU.uVel.value.lerp(v.clampLength(0, 6), 1 - Math.exp(-dt * 4));
+    }
+    prevHead = head.clone();
+    uHead.value.copy(head);
+    uHeadS.value = headS;
+    swarmU.uSpread.value = st.mode === "travel" ? 0.62 : 0.8;
+
+    /* the eye: behind the swarm, looking at it, turning toward the chamber's thing; the pointer turns it a little */
+    const targetS = headS - LAG;
+    camS = mix(camS, targetS, 1 - Math.exp(-dt * 2.2));
+    const cp = headAt(camS); cp.y += EYE - HEAD_H;
+    lookT.copy(head);
+    if (dwell >= 0 && i < 5) lookT.lerp(focus[i], (Wd / Ht < 0.8 ? 0.12 : 0.4) * sm(0.4, 2.2, dwell) * (1 - sm(5.6, 7.2, dwell)));
+    ptr.x = mix(ptr.x, ptr.tx, 1 - Math.exp(-dt * 3)); ptr.y = mix(ptr.y, ptr.ty, 1 - Math.exp(-dt * 3));
+    ptr.on = mix(ptr.on, ptr.onT, 1 - Math.exp(-dt * 2));
+
+    /* the way out: after the daylight, the eye rises through the rock until the whole cave lies below */
+    const rise = i === 5 && dwell >= 0 ? sm(2.6, 8.0, dwell) : 0;
+    st.finale = rise;
+    let up = new V3(0, 1, 0);
+    if (rise > 0) {
+      const [bx0, bx1, by0, by1] = F.bounds;
+      const cx = (((bx0 + bx1) / 2) - 300) * K, cz = ((by0 + by1) / 2) * K, spanZ = (by1 - by0) * K, spanX = (bx1 - bx0) * K;
+      const th = Math.tan((cam.fov * Math.PI) / 360), asp = Wd / Ht, wide = asp > 1.15;
+      const h = Math.max(spanZ / 2 / th, spanX / 2 / (th * asp) * (wide ? 1.9 : 1)) * 1.08;
+      const shift = wide ? th * asp * h * 0.42 : 0;
+      const over = new V3(cx + shift, base((by0 + by1) / 2) + h, cz + 0.001);
+      const overLook = new V3(cx + shift, base((by0 + by1) / 2), cz);
+      const e = ease(rise);
+      cp.lerp(over, e); lookT.lerp(overLook, e);
+      up.set(0, 1, 0).lerp(new V3(0, 0, -1), sm(0.15, 0.7, rise)).normalize();
+      rockU.uSeeAll.value = sm(0.2, 0.9, rise);
+      floorU.uRoofCut.value = mix(14, 0.1, sm(0.05, 0.6, rise));
+      floorU.uMemCol.value.setRGB(mix(0.2, 0.95, e), mix(0.3, 0.7, e), mix(0.95, 0.34, e));
+      uFog.value = mix(0.13, 0.004, e);
+      rockU.uSize.value = mix(1, 2.6, e);
+      rockU.uMem.value = mix(1, 1.6, e);
+      trailU.uTrail.value = mix(1, 2.2, e); trailU.uTSize.value = mix(1, 7, e);
+      dustU.uDust.value = 1 - e;
+    } else {
+      rockU.uSeeAll.value = 0; uFog.value = 0.13; floorU.uRoofCut.value = 99; floorU.uMemCol.value.setRGB(0.2, 0.3, 0.95); rockU.uSize.value = 1; rockU.uMem.value = 1; trailU.uTrail.value = 1; trailU.uTSize.value = 1; dustU.uDust.value = 1;
+    }
+    camPos.lerp(cp, 1 - Math.exp(-dt * (rise > 0 ? 8 : 5)));
+    look.lerp(lookT, 1 - Math.exp(-dt * 3.2));
+    cam.position.copy(camPos);
+    cam.up.copy(up);
+    const dist = camPos.distanceTo(look);
+    const fwd = look.clone().sub(camPos).normalize(), right = new V3().crossVectors(fwd, up).normalize(), upv = new V3().crossVectors(right, fwd);
+    const k = 1 - rise;
+    const aim = look.clone().addScaledVector(right, ptr.x * dist * 0.28 * k).addScaledVector(upv, ptr.y * dist * 0.14 * k);
+    cam.lookAt(aim);
+    dustU.uCam.value.copy(camPos);
+    cam.updateMatrixWorld();
+    floorU.uLampDir.value.set(ptr.x, ptr.y, 0.5).unproject(cam).sub(cam.position).normalize();
+
+    /* the lantern: the pointer's place on screen; the swarm leans toward where it points */
+    rockU.uLamp.value = ptr.on * 0.9 * k;
+    rockU.uLampNdc.value.set(ptr.x, ptr.y);
+    leanT.copy(right).multiplyScalar(ptr.x * 1.1 * ptr.on * k).addScaledVector(upv, ptr.y * 0.5 * ptr.on * k);
+    lean.lerp(leanT, 1 - Math.exp(-dt * 2));
+    swarmU.uLean.value.copy(lean);
+  }
+
+  /* ---------- frame-rate guard: one way, down only (sharpness, then bloom) ---------- */
+  let acc = 0, frames = 0, slow = 0;
+  function govern(ms) {
+    acc += ms; frames++;
+    if (frames < 45) return;
+    const avg = acc / frames; acc = 0; frames = 0;
+    if (avg > 23) {
+      if (++slow < 2) return;
+      slow = 0;
+      const i = DPR_STEPS.indexOf(dpr);
+      if (i > 0 && dpr > 0.75) { dpr = DPR_STEPS[i - 1]; sizes(); }
+      else if (bloomOn) bloomOn = false;
+      else if (i > 0) { dpr = DPR_STEPS[i - 1]; sizes(); }
+    } else slow = 0;
+  }
+
+  let last = 0, raf = 0;
+  function frame(now) {
+    raf = running ? requestAnimationFrame(frame) : 0;
+    if (!last) last = now;
+    const ms = now - last, dt = Math.min(0.05, ms / 1000);
+    last = now;
+    step(dt);
+    if (ms > 0 && ms < 250) govern(ms);
+  }
+  function step(dt) {
+    update(dt);
+    renderAll();
+    if (broken && o.onFail) { o.onFail(new Error("shader")); broken = false; }
+  }
+  o.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); running = false; if (o.onFail) o.onFail(new Error("context lost")); });
+
+  return {
+    start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); if (o.onStage) o.onStage(0, "travel"); },
+    stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
+    step,
+    next() {
+      if (st.mode === "travel") { st.dur = Math.min(st.dur, st.t + 0.7); return; }
+      if (st.i < STOPS - 1) travelTo(st.i + 1);
+    },
+    prev() { if (st.i > 0 && (st.mode === "dwell" || headS > STOP_S[st.i - 1])) travelTo(st.mode === "dwell" ? st.i - 1 : st.i - 1); },
+    go(j) { travelTo(j); },
+    /* for stills: put the walk in chamber j, t seconds in, with everything before it already seen */
+    jump(j, t) {
+      for (let k = 0; k < j; k++) { if (k < 5) feel[k] = 1.15; }
+      if (j > 2) lit.glint = 1; if (j > 3) lit.danger = 1; if (j > 4) lit.torch = 1;
+      st.i = j; headS = STOP_S[j]; camS = headS - LAG; arrive(); st.t = 0;
+      const steps = Math.round((t || 0) * 30);
+      const h = headAt(camS); camPos.copy(h).setY(h.y + EYE - HEAD_H); look.copy(headAt(headS));
+      for (let n = 0; n < Math.max(steps, 20); n++) update(n < steps ? 1 / 30 : 0);
+    },
+    pointer(x, y, on) { ptr.tx = clamp(x, -1, 1); ptr.ty = clamp(y, -1, 1); ptr.onT = on ? 1 : 0; },
+    pause(p) { st.paused = !!p; },
+    resize(w, h) { Wd = w; Ht = h; dpr = Math.min(dpr, Math.max(0.6, budget())); dpr = DPR_STEPS.filter((s) => s <= dpr + 1e-3).pop() || 0.6; layout(); },
+    state() { return { mode: st.mode, i: st.i, p: st.mode === "dwell" ? clamp(st.t / DWELL, 0, 1) : 0, finale: st.finale, paused: st.paused }; },
+    layers: { floor: () => floorMesh, roof: () => roofMesh, rock: () => rockPts, trail: () => trailPts, fx: () => fxPts, dust: () => dustPts, swarm: () => swarmPts, bloom: (b) => { bloomOn = b; } },
+    info() { return { tier: tier.name, dpr, bloom: bloomOn, rock: rock.n, motes: mn, buildMs: Math.round(tBuild), glints: rock.glints.length }; },
+    dispose() {
+      running = false; if (raf) cancelAnimationFrame(raf);
+      scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });
+      [preMat, downMat, upMat, finMat].forEach((m) => m.dispose());
+      quad.geometry.dispose();
+      rtScene.dispose(); mips.forEach((m) => m.dispose());
+      renderer.dispose();
+    },
+  };
+}

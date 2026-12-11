@@ -736,6 +736,20 @@
         box-shadow: 0 34px 80px -24px rgb(0 0 0 / 0.75), 0 0 110px -30px rgb(224 180 90 / 0.22);
       }
       .cave-fog { position: absolute; inset: 1.842% 2.333%; overflow: hidden; border-radius: 3px; }
+      /* the door into the cave (portal/cave-door.js): shown only when the cave can open (JS, WebGL, motion allowed) */
+      .cave-enter {
+        position: absolute; right: 6%; bottom: 4.2%; z-index: 4; display: inline-flex; align-items: center; gap: 0.55rem;
+        min-height: 2.75rem; padding: 0 1.15rem 0 0.95rem; border-radius: 999px; cursor: pointer;
+        background: rgb(5 8 15 / 0.72); color: var(--gold-hot); border: 1px solid var(--line-strong);
+        font: 500 0.72rem/1 var(--sans); letter-spacing: 0.2em; text-transform: uppercase;
+        box-shadow: 0 0 40px -12px rgb(243 201 122 / 0.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+      }
+      .cave-enter svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.3; }
+      .cave-enter svg circle:first-child { fill: currentColor; stroke: none; }
+      .cave-enter:hover, .cave-enter:focus-visible { background: var(--gold-hot); color: var(--void); border-color: var(--gold-hot); box-shadow: 0 0 0 1px var(--gold-hot), 0 12px 48px -10px rgb(243 201 122 / 0.7); }
+      .cave-enter:focus-visible { outline: 2px solid var(--gold-hot); outline-offset: 3px; }
+      .cave-stack.can-enter .cave { cursor: pointer; }
       .cave-fog svg { position: absolute; left: -14%; top: -14%; width: 128%; height: 128%; will-change: transform; }
       .cave-fog .fog-b { opacity: 0.7; }
       .cave-fog::after {
@@ -1846,6 +1860,7 @@
                   <rect x="5" y="5" width="590" height="750" rx="5" class="cave-frame-outer" />
                   <path class="cave-ticks" d="M5 60H14M5 120H14M586 640H595M586 700H595M60 5V14M120 5V14M480 746V755M540 746V755" />
                   </svg>
+                  <button type="button" class="cave-enter" hidden><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="2.2" /><circle cx="10" cy="10" r="6.5" /></svg>Enter the cave</button>
                 </div>
               </div>
 
@@ -2990,6 +3005,38 @@
             return (rip = api);
           }).catch(() => null));
         }
+      })();
+    </script>
+    <script>
+      /* The cave: the Map's drawing opens into a 3D cave the swarm walks (portal/cave-door.js, with three.js, fetched
+         only on the click, or warmed when a pointer or focus reaches the drawing). Shown only with WebGL and motion
+         allowed; otherwise the drawing is the whole of it. Add ?cave=1 to the address to open it on load
+         (?cave=4 starts in chamber IV; &still=1 holds there). */
+      (() => {
+        const stack = document.querySelector("#the-map .cave-stack"), btn = stack && stack.querySelector(".cave-enter");
+        if (!btn || !window.history || !history.pushState) return;
+        const mq = (q) => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+        let gl = false;
+        try { const c = document.createElement("canvas"); gl = !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) {}
+        if (!gl || mq("(prefers-reduced-motion: reduce)") || (navigator.connection && navigator.connection.saveData)) return;
+        btn.hidden = false;
+        stack.classList.add("can-enter");
+        let warm = false;
+        const warmUp = () => {
+          if (warm) return;
+          warm = true;
+          ["portal/cave-door.js", "portal/cave.js", "portal/cave-plan.js", "portal/journey.js", "vendor/three.module.min.js"].forEach((src) => {
+            const l = document.createElement("link");
+            l.rel = "modulepreload"; l.href = src;
+            document.head.appendChild(l);
+          });
+        };
+        const go = (opts) => { import("./portal/cave-door.js").then((m) => m.open(Object.assign({ origin: btn }, opts))).catch(() => {}); };
+        btn.addEventListener("click", () => go({}));
+        stack.querySelector(".cave").addEventListener("click", () => go({}));
+        [btn, stack].forEach((el) => { el.addEventListener("pointerenter", warmUp, { passive: true }); el.addEventListener("focusin", warmUp); });
+        const m = /[?&]cave=(\d)/.exec(location.search);
+        if (m) { const n = +m[1]; go(n > 1 ? { at: n - 1, t: 2.5, still: /[?&]still=1\b/.test(location.search) } : {}); }
       })();
     </script>
     <script>

@@ -1,0 +1,194 @@
+/* The door into the cave: the Map's drawing on the home page opens it (its button, or a click on the drawing).
+   The cave (portal/cave.js, on three.js) carries the visitor through the six chambers; each stage's title and line
+   are the page's own (read from the stage list beside the drawing), so the words live in one place. At the way out,
+   the page's own "Start a Map with Kyle" waits, and it opens Talk to Kyle with the Map as the topic.
+
+   Loaded only on that click, with three.js. A click, →, Space or Enter goes on to the next chamber; ← goes back;
+   the numerals choose a chamber; Escape, Back or the close button leave, and the page is where it was. If anything
+   fails (no WebGL, an error, a failed download) the dialog closes and the drawing stays. Nothing is stored or sent.
+
+   open({ origin: the button that opened it, at: a chamber to start in (tests), still: hold there (tests) }) */
+const here = (path) => new URL(path, import.meta.url).href;
+let active = null;
+
+function sheet(id, href) {
+  return new Promise((resolve, reject) => {
+    let link = document.getElementById(id);
+    if (link && link.sheet) return resolve();
+    if (!link) {
+      link = document.createElement("link");
+      link.id = id; link.rel = "stylesheet"; link.href = href;
+      document.head.appendChild(link);
+    }
+    link.addEventListener("load", () => resolve());
+    link.addEventListener("error", () => reject(new Error("styles did not load")));
+    setTimeout(() => (link.sheet ? resolve() : reject(new Error("styles timed out"))), 4000);
+  });
+}
+
+const NUM = ["I", "II", "III", "IV", "V", "VI"];
+
+function stagesFromPage() {
+  const out = [];
+  document.querySelectorAll("#the-map .stage").forEach((li) => {
+    const h = li.querySelector("h5"), p = li.querySelector("p");
+    out.push({ title: h ? h.textContent.trim() : "", line: p ? p.textContent.trim() : "" });
+  });
+  return out.length === 6 ? out : null;
+}
+
+export async function open(o = {}) {
+  if (active) return active;
+  const d = document, win = window;
+  const stages = stagesFromPage();
+  if (!stages) throw new Error("no stages on the page");
+  await sheet("cave-css", here("./cave.css"));
+
+  const root = d.createElement("div");
+  root.className = "cave-dlg";
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-modal", "true");
+  root.setAttribute("aria-labelledby", "cave-h");
+  const end = d.querySelector("#the-map .map-close");
+  root.innerHTML = `
+<canvas class="cave-canvas" aria-hidden="true"></canvas>
+<div class="cave-veil" aria-hidden="true"></div>
+<button type="button" class="cave-close" aria-label="Close and go back to the page"><span aria-hidden="true">×</span></button>
+<div class="cave-card">
+  <p class="cave-num" aria-hidden="true"></p>
+  <h2 id="cave-h" tabindex="-1"></h2>
+  <p class="cave-line"></p>
+</div>
+<ol class="cave-rail">${stages.map((s, i) => `<li><button type="button" data-i="${i}" aria-label="${s.title.replace(/"/g, "&quot;")}"><span aria-hidden="true">${NUM[i]}</span></button></li>`).join("")}</ol>
+<div class="cave-end" hidden>${end ? end.innerHTML : ""}</div>`;
+  const $ = (s) => root.querySelector(s);
+  const canvas = $(".cave-canvas"), card = $(".cave-card"), num = $(".cave-num"), h2 = $("#cave-h"), line = $(".cave-line");
+  const rail = Array.from(root.querySelectorAll(".cave-rail button")), endEl = $(".cave-end");
+  const prevFocus = d.activeElement;
+  d.body.appendChild(root);
+  d.documentElement.classList.add("cave-open");
+  requestAnimationFrame(() => root.classList.add("is-open"));
+
+  let cave = null, closed = false, shown = -1, finaleShown = false, raf = 0;
+  if (!o.fromHistory) win.history.pushState({ cave: true }, "");
+
+  function showStage(i) {
+    if (shown === i) return;
+    shown = i;
+    card.classList.remove("is-in");
+    setTimeout(() => {
+      if (closed || shown !== i) return;
+      num.textContent = NUM[i];
+      h2.textContent = stages[i].title;
+      line.textContent = stages[i].line;
+      card.classList.add("is-in");
+    }, 260);
+    rail.forEach((b, k) => { b.classList.toggle("is-here", k === i); b.classList.toggle("is-past", k < i); if (k === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+  }
+  function onStage(i, kind) {
+    if (kind === "dwell") showStage(i);
+    else { card.classList.remove("is-in"); shown = -1; rail.forEach((b, k) => b.classList.toggle("is-past", k < i)); }
+  }
+  /* the timer: each numeral's ring fills while the swarm is in its chamber */
+  function tick() {
+    raf = closed ? 0 : requestAnimationFrame(tick);
+    if (!cave) return;
+    const s = cave.state();
+    rail.forEach((b, k) => b.style.setProperty("--p", k === s.i && s.mode === "dwell" ? s.p.toFixed(3) : k < s.i ? "1" : "0"));
+    if (s.finale > 0.55 && !finaleShown) {
+      finaleShown = true;
+      endEl.hidden = false;
+      root.classList.add("is-out");
+      requestAnimationFrame(() => endEl.classList.add("is-in"));
+    }
+  }
+
+  function teardown() {
+    if (closed) return;
+    closed = true;
+    if (raf) cancelAnimationFrame(raf);
+    win.removeEventListener("keydown", onKey, true);
+    win.removeEventListener("resize", onResize);
+    d.removeEventListener("visibilitychange", onVis);
+    root.classList.remove("is-open");
+    d.documentElement.classList.remove("cave-open");
+    setTimeout(() => { if (cave) { try { cave.dispose(); } catch (e) {} cave = null; } root.remove(); }, 450);
+    active = null;
+    const back = o.origin || prevFocus;
+    if (back && back.focus) try { back.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function close() { if (win.history.state && win.history.state.cave) win.history.back(); else teardown(); }
+  function fail() { teardown(); if (win.history.state && win.history.state.cave) win.history.back(); }
+
+  function onKey(ev) {
+    if (closed) return;
+    const k = ev.key, onBtn = ev.target && ev.target.closest && ev.target.closest("button, a");
+    if (k === "Escape") { ev.preventDefault(); close(); return; }
+    if (!cave) return;
+    if (k === "ArrowRight" || k === "PageDown" || ((k === " " || k === "Enter") && !onBtn)) { ev.preventDefault(); cave.next(); }
+    else if (k === "ArrowLeft" || k === "PageUp") { ev.preventDefault(); cave.prev(); }
+    else if (k === "Home") { ev.preventDefault(); cave.go(0); }
+    else if (k === "End") { ev.preventDefault(); cave.go(5); }
+    else if (k === "Tab") { /* keep focus inside the dialog */
+      const f = Array.from(root.querySelectorAll("button, a[href]")).filter((e) => !e.closest("[hidden]"));
+      if (!f.length) return;
+      const first = f[0], lastEl = f[f.length - 1];
+      if (ev.shiftKey && d.activeElement === first) { ev.preventDefault(); lastEl.focus(); }
+      else if (!ev.shiftKey && d.activeElement === lastEl) { ev.preventDefault(); first.focus(); }
+    }
+  }
+  function onResize() { if (cave) cave.resize(root.clientWidth || win.innerWidth, root.clientHeight || win.innerHeight); }
+  function onVis() { if (cave) cave.pause(d.hidden); }
+
+  win.addEventListener("keydown", onKey, true);
+  win.addEventListener("resize", onResize);
+  d.addEventListener("visibilitychange", onVis);
+  $(".cave-close").addEventListener("click", close);
+  rail.forEach((b) => b.addEventListener("click", () => cave && cave.go(+b.dataset.i)));
+  /* the lantern follows the pointer; on touch, only while a finger is down */
+  const pt = (ev, on) => {
+    if (!cave) return;
+    const r = root.getBoundingClientRect();
+    cave.pointer(((ev.clientX - r.left) / r.width) * 2 - 1, -(((ev.clientY - r.top) / r.height) * 2 - 1), on);
+  };
+  canvas.addEventListener("pointermove", (ev) => pt(ev, ev.pointerType === "mouse" || ev.buttons > 0));
+  canvas.addEventListener("pointerdown", (ev) => pt(ev, true));
+  canvas.addEventListener("pointerleave", (ev) => pt(ev, false));
+  canvas.addEventListener("pointerup", (ev) => { if (ev.pointerType !== "mouse") pt(ev, false); });
+  canvas.addEventListener("click", () => { if (cave && cave.state().finale <= 0) cave.next(); });
+  /* the way out: the page's own Map button, which opens Talk to Kyle about the Map */
+  endEl.addEventListener("click", (ev) => {
+    const a = ev.target.closest && ev.target.closest("a[data-portal]");
+    if (!a || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    const topic = a.getAttribute("data-topic") || "";
+    const pageLink = d.querySelector('#the-map .map-close a[data-portal]');
+    close();
+    setTimeout(() => {
+      import(here("./overlay.js")).then((m) => m.open({ origin: pageLink, topic })).catch(() => { location.href = a.href; });
+    }, 480);
+  });
+
+  active = { close };
+  tick();
+  h2.focus({ preventScroll: true });
+
+  try {
+    const [THREE, mod] = await Promise.all([import(here("../vendor/three.module.min.js")), import(here("./cave.js"))]);
+    if (closed) return active;
+    const w = root.clientWidth || win.innerWidth, h = root.clientHeight || win.innerHeight;
+    cave = mod.createCave(THREE, { canvas, width: w, height: h, dpr: win.devicePixelRatio || 1, onStage, onFail: fail });
+    win.__cave = cave;
+    if (o.at != null) cave.jump(o.at, o.t || 0);
+    if (o.still) cave.pause(true);
+    cave.start();
+    if (o.at != null) onStage(o.at, "dwell");
+    requestAnimationFrame(() => root.classList.add("is-live"));
+    win.__caveReady = true;
+  } catch (e) {
+    fail();
+  }
+  return active;
+}
+
+window.addEventListener("popstate", () => { if (active) { const a = active; a.close.call(null); } });
