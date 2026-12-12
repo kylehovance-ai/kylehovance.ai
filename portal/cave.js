@@ -1363,7 +1363,7 @@ export function createCave(THREE, o) {
     spaceU.uSpace.value = space ? 1 : 0; spaceQ.visible = space;
     /* the nebula is there for the fall; by the final screen it has all but gone, a near-black void, so the eye is on
        the Map and the button */
-    spaceU.uNeb.value = mix(0.55, 0.07, sm(SNAP + 1.5, 9.0, dwell)); spaceU.uStar.value = mix(1, 0.55, sm(SNAP + 1.5, 9.0, dwell));
+    spaceU.uNeb.value = 0.05; /* the void: the clouds stay a whisper the whole way down */ spaceU.uStar.value = mix(1, 0.55, sm(SNAP + 1.5, 9.0, dwell));
     if (snapIn || snapBack) { camPos.copy(cp); look.copy(lookT); }
     if (st.mode === "intro" && !introSet) { camPos.copy(cp); look.copy(lookT); introSet = true; }
     camPos.lerp(cp, 1 - Math.exp(-dt * (rise > 0 ? 8 : out ? 3.5 : 5)));
@@ -1434,10 +1434,12 @@ export function createCave(THREE, o) {
     if (dt <= 0) return;
     fk.t += dt;
     const homing = fk.tR < 1e9;
-    if (fk.perch) { /* the button's top edge, and the owl's size from the screen */
+    if (fk.perch) { /* the button's top edge, and the owl's size from the screen: never under 160 px tall, so a short
+         wide screen still gets a real owl. His talons (an eighth of his height above his tail's tip) grip the rim, so he
+         stands on it rather than floats, and his tail hangs down behind the button */
       const r = fk.perch;
-      fk.oh = Math.min(0.34 * hy, 0.55 * hx);
-      fk.px = ((r.x0 + r.x1) / 2) * hx; fk.py = r.y1 * hy - 0.07 * fk.oh;
+      fk.oh = Math.min(Math.max(0.34, 320 / Math.max(Ht, 1)) * hy, 0.55 * hx);
+      fk.px = ((r.x0 + r.x1) / 2) * hx; fk.py = r.y1 * hy - 0.125 * fk.oh;
     }
     const live = ptr.onT > 0 && T - fk.moved < 2.5;
     let tx, ty;
@@ -1469,7 +1471,7 @@ export function createCave(THREE, o) {
     fk.moved = T;
     if (!fk.on || !fk.perched) return;
     const x = nx * fk.hx, y = ny * fk.hy;
-    if (Math.abs(x - fk.px) > fk.oh * 0.38 || y < fk.py || y > fk.py + fk.oh * 1.04) return;
+    if (Math.abs(x - fk.px) > fk.oh * 0.38 || y < fk.py + 0.14 * fk.oh || y > fk.py + fk.oh * 1.04) return;
     flock.burst(curHome, [fk.px, fk.py + fk.oh * 0.5, 0]);
     fk.tR = Infinity; fk.perched = false; fk.t0 = T;
     if (o.onStage) o.onStage(5, "fly");
