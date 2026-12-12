@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Kyle Hovance and The Swarm · Modern-day magic for your business</title>
     <meta name="description" content="One human builder and a team of AI agents that works through the night. We find the work in your business that AI can truly do, build it carefully, and keep it running." />
-    <meta name="theme-color" content="#05080f" />
+    <meta name="theme-color" content="#060609" />
     <meta name="contact-endpoint" content="/api/contact" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
@@ -154,10 +154,11 @@
       @font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 300 700; font-display: swap; src: url("fonts/cormorant-garamond-italic-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
       @font-face { font-family: "Outfit"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/outfit-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
       :root {
-        --void: #05080f;
-        --void-2: #0a0f1c;
-        --indigo: #141a3a;
-        --indigo-deep: #0d1230;
+        --void: #060609;
+        --void-2: #0b0b11;
+        --indigo: #0d0d1b;
+        --indigo-deep: #08080f;
+        --violet: #2c2452;
         --gold: #e0b45a;
         --gold-hot: #f3c97a;
         --cream: #f3e6c8;
@@ -270,7 +271,7 @@
       /* ---------- header ---------- */
       .site-head {
         position: sticky; top: 0; z-index: 50;
-        background: linear-gradient(to bottom, rgb(5 8 15 / 0.92), rgb(5 8 15 / 0.72));
+        background: linear-gradient(to bottom, rgb(6 6 9 / 0.92), rgb(6 6 9 / 0.72));
         backdrop-filter: blur(10px) saturate(1.2);
         -webkit-backdrop-filter: blur(10px) saturate(1.2);
         border-bottom: 1px solid rgb(224 180 90 / 0.12);
@@ -331,7 +332,7 @@
       .band > .wrap { position: relative; z-index: 1; }
       .ground-indigo {
         background:
-          radial-gradient(ellipse 80% 60% at 85% 0%, rgb(60 72 140 / 0.35), transparent 70%),
+          radial-gradient(ellipse 80% 60% at 85% 0%, rgb(52 40 100 / 0.2), transparent 70%),
           radial-gradient(ellipse 70% 50% at 0% 100%, rgb(224 180 90 / 0.06), transparent 70%),
           var(--indigo);
       }
@@ -345,8 +346,8 @@
         display: flex; align-items: center;
         padding-block: clamp(4rem, 9vw, 7rem);
         background:
-          radial-gradient(ellipse 44% 64% at 78% 50%, rgb(44 54 128 / 0.5), transparent 72%),
-          radial-gradient(ellipse 50% 40% at 0% 100%, rgb(20 26 58 / 0.55), transparent 70%),
+          radial-gradient(ellipse 44% 64% at 78% 50%, rgb(40 34 84 / 0.3), transparent 72%),
+          radial-gradient(ellipse 50% 40% at 0% 100%, rgb(16 15 30 / 0.55), transparent 70%),
           var(--void);
       }
       @supports (height: 1svh) { .hero { min-height: min(90svh, 56rem); } }
@@ -358,7 +359,7 @@
       }
       .crystal::before {
         content: ""; position: absolute; inset: 12%; border-radius: 50%; pointer-events: none;
-        background: radial-gradient(circle, rgb(243 201 122 / 0.1), rgb(70 84 160 / 0.14) 42%, transparent 70%);
+        background: radial-gradient(circle, rgb(243 201 122 / 0.1), rgb(64 52 120 / 0.1) 42%, transparent 70%);
       }
       .crystal canvas {
         position: absolute; inset: 0; width: 100%; height: 100%; display: block;
@@ -404,7 +405,7 @@
         .hero {
           display: block; min-height: 0; padding-top: 0.5rem; padding-bottom: 3.5rem;
           background:
-            radial-gradient(ellipse 95% 24rem at 50% 11rem, rgb(44 54 128 / 0.5), transparent 72%),
+            radial-gradient(ellipse 95% 24rem at 50% 11rem, rgb(40 34 84 / 0.3), transparent 72%),
             var(--void);
         }
         .crystal { position: relative; top: auto; left: auto; transform: none; width: min(84vw, 25rem); margin: 0 auto -1.25rem; }
@@ -429,7 +430,7 @@
         --ar: 2.5; --fy: 40%; --sy: 10px;
         position: relative; overflow: hidden; width: 100%; view-timeline: --frame block;
         aspect-ratio: var(--ar); max-height: calc(100vh - 4rem); container-type: size;
-        background: #070b18 url("merlyn-wide-blur.jpg") center / cover no-repeat;
+        background: #08080d url("merlyn-wide-blur.jpg") center / cover no-repeat;
         box-shadow: 0 -1px 0 var(--line-strong), 0 1px 0 var(--line-strong), 0 0 120px -40px rgb(224 180 90 / 0.3);
       }
       .frame-depth {
@@ -456,7 +457,7 @@
       .frame-ask {
         position: absolute; left: max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter))); bottom: clamp(1.4rem, 3vw, 2.2rem);
         display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.5rem 1rem 0.5rem 0.65rem;
-        border: 1px solid rgb(243 201 122 / 0.34); border-radius: 999px; background: rgb(5 8 15 / 0.5);
+        border: 1px solid rgb(243 201 122 / 0.34); border-radius: 999px; background: rgb(6 6 9 / 0.5);
         -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
         font-family: var(--sans); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.28em; text-transform: uppercase;
         color: var(--cream); opacity: 0.85; transition: opacity 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
@@ -553,7 +554,7 @@
       /* ---------- offers ---------- */
       .offer {
         position: relative; overflow: hidden;
-        background: linear-gradient(180deg, rgb(20 26 58 / 0.62), rgb(10 15 28 / 0.55) 65%);
+        background: linear-gradient(180deg, rgb(17 16 30 / 0.6), rgb(9 9 14 / 0.55) 65%);
         border: 1px solid var(--line);
         border-radius: 8px;
         padding: clamp(1.75rem, 3vw, 2.5rem);
@@ -613,7 +614,7 @@
         margin-bottom: clamp(3rem, 6vw, 5rem);
         border-block: 1px solid var(--line);
         background:
-          radial-gradient(ellipse 70% 30% at 15% 0%, rgb(60 72 140 / 0.42), transparent 70%),
+          radial-gradient(ellipse 70% 30% at 15% 0%, rgb(52 40 100 / 0.22), transparent 70%),
           radial-gradient(ellipse 60% 30% at 85% 100%, rgb(224 180 90 / 0.07), transparent 70%),
           repeating-linear-gradient(0deg, rgb(224 180 90 / 0.035) 0 1px, transparent 1px 64px),
           repeating-linear-gradient(90deg, rgb(224 180 90 / 0.035) 0 1px, transparent 1px 64px),
@@ -660,7 +661,7 @@
       .why > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
       .why-panel {
         position: relative; margin-top: 1rem; padding: clamp(1.3rem, 3vw, 2rem);
-        background: linear-gradient(180deg, #131b42, #0b1029 70%); border: 1px solid rgb(243 201 122 / 0.32); border-radius: 6px;
+        background: linear-gradient(180deg, #14121f, #0c0c15 70%); border: 1px solid rgb(243 201 122 / 0.32); border-radius: 6px;
         box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.8), 0 0 60px -20px rgb(224 180 90 / 0.25); color: var(--cream-dim);
       }
       .why-panel:focus { outline: none; }
@@ -672,11 +673,11 @@
       .why-art .t { fill: none; stroke: #f3c97a; stroke-width: 0.7; stroke-opacity: 0.4; stroke-linecap: round; }
       .why-art .food { fill: #fff4d2; filter: drop-shadow(0 0 3px rgb(243 201 122 / 0.9)); }
       .why-art .r { fill: none; stroke: #9fb4ff; stroke-width: 1.6; stroke-linejoin: round; stroke-opacity: 0.8; }
-      .why-art .stn { fill: #0b1029; stroke: #e9eeff; stroke-width: 1.3; }
+      .why-art .stn { fill: #0c0c15; stroke: #e9eeff; stroke-width: 1.3; }
       .why-art figcaption { display: grid; grid-template-columns: 1fr 1fr; margin-top: 0.3rem; font-family: var(--serif); font-style: italic; font-size: 1rem; color: var(--gold); text-align: center; }
       .why-cards { list-style: none; margin: 1.1rem 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
       .why-cards > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-      .why-cards li { padding: 0.9rem 1rem; border: 1px solid rgb(243 201 122 / 0.16); border-radius: 4px; background: rgb(5 8 15 / 0.35); }
+      .why-cards li { padding: 0.9rem 1rem; border: 1px solid rgb(243 201 122 / 0.16); border-radius: 4px; background: rgb(6 6 9 / 0.35); }
       .why-cards h5 { margin: 0 0 0.35rem; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 1.22rem; line-height: 1.2; color: var(--gold-hot); }
       .why-cards p { margin: 0; font-size: 0.92rem; line-height: 1.5; }
       .why-cards .cite { margin-top: 0.5rem; font-size: 0.78rem; color: var(--cream-faint); }
@@ -685,7 +686,7 @@
       .why-note { margin: 0.8rem 0 0; font-size: 0.76rem; color: var(--cream-faint); }
       .why-x {
         position: absolute; top: 0.7rem; right: 0.7rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; cursor: pointer;
-        border: 1px solid rgb(243 201 122 / 0.34); background: rgb(5 8 15 / 0.6); color: var(--cream); font-size: 1.2rem; line-height: 1;
+        border: 1px solid rgb(243 201 122 / 0.34); background: rgb(6 6 9 / 0.6); color: var(--cream); font-size: 1.2rem; line-height: 1;
       }
       .why-x:hover, .why-x:focus-visible { border-color: var(--gold-hot); outline: none; box-shadow: 0 0 0 2px rgb(243 201 122 / 0.35); }
       .why.js .why-panel { position: absolute; top: calc(100% + 0.75rem); right: 0; z-index: 6; margin: 0; width: min(46rem, calc(100vw - 2 * var(--gutter))); max-height: min(80vh, 52rem); overflow: auto; overscroll-behavior: contain; }
@@ -701,9 +702,9 @@
       .why-table .tb { fill: rgb(243 201 122 / 0.05); stroke: #f3c97a; stroke-width: 1.4; }
       .why-table .tb2 { fill: none; stroke: #f3c97a; stroke-width: 0.8; stroke-opacity: 0.45; stroke-dasharray: 2 4; }
       .why-table .sp { stroke: #f3c97a; stroke-width: 0.8; stroke-opacity: 0.5; }
-      .why-table .seat { fill: #0b1029; stroke: #f3c97a; stroke-width: 1.2; }
+      .why-table .seat { fill: #0c0c15; stroke: #f3c97a; stroke-width: 1.2; }
       .why-table .seat-core { fill: #fff4d2; filter: drop-shadow(0 0 3px rgb(243 201 122 / 0.9)); }
-      .why-table .stone { fill: #1b2350; stroke: #e0b45a; stroke-width: 1; }
+      .why-table .stone { fill: #1b1830; stroke: #e0b45a; stroke-width: 1; }
       .why-table .blade, .why-table .guard { fill: none; stroke: #fff0c8; stroke-width: 1.6; stroke-linecap: round; }
       .why-table .pommel { fill: #f3c97a; }
       .why-sub { margin: 1.3rem 0 0.6rem; font-family: var(--sans); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.26em; text-transform: uppercase; color: var(--gold); }
@@ -732,7 +733,7 @@
         width: min(100%, calc((100vh - 7.5rem) * 600 / 760)); aspect-ratio: 600 / 760;
       }
       .cave-stack::before {
-        content: ""; position: absolute; inset: 1.842% 2.333%; border-radius: 3px; background: #0a0e24;
+        content: ""; position: absolute; inset: 1.842% 2.333%; border-radius: 3px; background: #0a0a12;
         box-shadow: 0 34px 80px -24px rgb(0 0 0 / 0.75), 0 0 110px -30px rgb(224 180 90 / 0.22);
       }
       .cave-fog { position: absolute; inset: 1.842% 2.333%; overflow: hidden; border-radius: 3px; }
@@ -740,7 +741,7 @@
       .cave-enter {
         position: absolute; right: 6%; bottom: 4.2%; z-index: 4; display: inline-flex; align-items: center; gap: 0.55rem;
         min-height: 2.75rem; padding: 0 1.15rem 0 0.95rem; border-radius: 999px; cursor: pointer;
-        background: rgb(5 8 15 / 0.72); color: var(--gold-hot); border: 1px solid var(--line-strong);
+        background: rgb(6 6 9 / 0.72); color: var(--gold-hot); border: 1px solid var(--line-strong);
         font: 500 0.72rem/1 var(--sans); letter-spacing: 0.2em; text-transform: uppercase;
         box-shadow: 0 0 40px -12px rgb(243 201 122 / 0.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
         transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
@@ -754,18 +755,18 @@
       .cave-fog .fog-b { opacity: 0.7; }
       .cave-fog::after {
         content: ""; position: absolute; inset: 0;
-        background: radial-gradient(ellipse 75% 70% at 50% 45%, rgb(5 8 15 / 0) 35%, rgb(5 8 15 / 0.6) 100%);
+        background: radial-gradient(ellipse 75% 70% at 50% 45%, rgb(6 6 9 / 0) 35%, rgb(6 6 9 / 0.6) 100%);
       }
       @keyframes fog-a { from { transform: translate(-5%, 2%) scale(1); } to { transform: translate(5%, -3%) scale(1.06); } }
       @keyframes fog-b { from { transform: translate(4%, -3%) scale(-1.08, 1.08); } to { transform: translate(-5%, 4%) scale(-1, 1); } }
       .cave-fog .fog-b { transform: scale(-1, 1); }
       .cave { position: relative; display: block; width: 100%; height: 100%; }
-      .cave-paper { fill: #0b1029; }
+      .cave-paper { fill: #0c0c15; }
       .graticule path { fill: none; stroke: #e0b45a; stroke-opacity: 0.06; stroke-width: 1; }
       .c-ring2 { fill: none; stroke: #e0b45a; stroke-opacity: 0.26; stroke-width: 0.8; }
       .c-ring1 { fill: none; stroke: #e0b45a; stroke-opacity: 0.45; stroke-width: 0.9; }
       .c-floor { fill: none; stroke: #e0b45a; stroke-opacity: 0.4; stroke-width: 0.8; stroke-dasharray: 2 5; }
-      .c-wall { fill: rgb(5 8 15 / 0.62); stroke: #f3c97a; stroke-width: 1.5; stroke-linejoin: round; }
+      .c-wall { fill: rgb(6 6 9 / 0.62); stroke: #f3c97a; stroke-width: 1.5; stroke-linejoin: round; }
       .c-dots { fill: none; stroke: #e0b45a; stroke-opacity: 0.5; stroke-width: 1.8; stroke-linecap: round; }
 
       /* what the light has reached (inside the mask) */
@@ -784,7 +785,7 @@
       .feeler .f-glow { stroke-opacity: 0.16; stroke-width: 7; }
       .feeler .f-line { stroke-opacity: 0.85; stroke-width: 1.1; }
       .cilia path { fill: none; stroke: #f3c97a; stroke-opacity: 0.6; stroke-width: 1; stroke-linecap: round; }
-      .tip { fill: #0b1029; stroke: #f3c97a; stroke-width: 1.1; }
+      .tip { fill: #0c0c15; stroke: #f3c97a; stroke-width: 1.1; }
       .tip-core { fill: #fff4d2; }
       .cilia, .tips { transition: opacity 0.9s ease 1.7s; }
 
@@ -811,12 +812,12 @@
 
       .mk { transition: opacity 1.2s ease; }
       .mk-halo { fill: url(#glowGrad); transition: opacity 1.2s ease; }
-      .mk-ring { fill: #0b1029; stroke: #f3c97a; stroke-width: 1.4; }
+      .mk-ring { fill: #0c0c15; stroke: #f3c97a; stroke-width: 1.4; }
       .mk-core, .mk-glyph { fill: #f3c97a; }
       .mk-glyph-line { fill: none; stroke: #f3c97a; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
       .mk4 .mk-ring, .mk4 .mk-glyph-line { stroke: #ff9d7a; }
       .mk-ripple { fill: none; stroke: #fff4d2; stroke-width: 1.2; opacity: 0; transform-box: fill-box; transform-origin: center; }
-      .mk text { font-family: var(--serif); font-style: italic; font-size: 24px; fill: #f3c97a; stroke: #0b1029; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
+      .mk text { font-family: var(--serif); font-style: italic; font-size: 24px; fill: #f3c97a; stroke: #0c0c15; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
       @keyframes ripple { 0% { opacity: 0.95; transform: scale(0.6); } 100% { opacity: 0; transform: scale(6.5); } }
 
       /* the swarm (its motes fly on a canvas over the map; JS adds .swarm-live when they do) */
@@ -826,7 +827,7 @@
       .swarm-live .sw-still { display: none; }
       .swarm-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-      .cave-label { font-family: var(--serif); font-style: italic; font-size: 21px; fill: #f3e6c8; fill-opacity: 0.85; stroke: #0b1029; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
+      .cave-label { font-family: var(--serif); font-style: italic; font-size: 21px; fill: #f3e6c8; fill-opacity: 0.85; stroke: #0c0c15; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
       .compass circle, .compass path { fill: none; stroke: #e0b45a; stroke-opacity: 0.5; stroke-width: 1; }
       .compass .compass-needle { fill: #e0b45a; fill-opacity: 0.45; }
       .compass text { font-family: var(--sans); font-size: 11px; letter-spacing: 0.2em; fill: #e0b45a; fill-opacity: 0.8; }
@@ -916,7 +917,7 @@
           position: sticky; top: 4.25rem;
           margin-inline: calc(-1 * var(--gutter)); width: auto;
           padding: 0.75rem var(--gutter) 1.75rem;
-          background: linear-gradient(to bottom, var(--indigo) 0, var(--indigo) calc(100% - 1.75rem), rgb(20 26 58 / 0));
+          background: linear-gradient(to bottom, var(--indigo) 0, var(--indigo) calc(100% - 1.75rem), rgb(13 13 27 / 0));
         }
         .cave-stack { width: min(100%, calc(50vh * 600 / 760)); }
         .map-anim .stage { min-height: 30vh; }
@@ -945,8 +946,8 @@
         position: relative; border: 1px solid var(--line-strong); border-radius: 6px;
         padding: clamp(1.5rem, 3.4vw, 2.75rem);
         background:
-          radial-gradient(ellipse 70% 22rem at 50% 0%, rgb(60 72 140 / 0.3), transparent 70%),
-          linear-gradient(180deg, rgb(20 26 58 / 0.62), rgb(10 15 28 / 0.5));
+          radial-gradient(ellipse 70% 22rem at 50% 0%, rgb(52 40 100 / 0.16), transparent 70%),
+          linear-gradient(180deg, rgb(17 16 30 / 0.6), rgb(9 9 14 / 0.5));
         box-shadow: 0 40px 90px -50px #000, 0 0 90px -40px rgb(224 180 90 / 0.25);
       }
       .carte-card::before {
@@ -1119,7 +1120,7 @@
         counter-increment: use; position: relative;
         padding: 1.6rem 1.6rem 1.5rem 4.6rem;
         border: 1px solid var(--line); border-radius: 6px;
-        background: rgb(5 8 15 / 0.35);
+        background: rgb(6 6 9 / 0.35);
         color: var(--cream-dim);
       }
       .uses li::before {
@@ -1162,7 +1163,7 @@
       .talk {
         text-align: center;
         background:
-          radial-gradient(ellipse 60% 70% at 50% 40%, rgb(60 72 140 / 0.45), transparent 70%),
+          radial-gradient(ellipse 60% 70% at 50% 40%, rgb(52 40 100 / 0.26), transparent 70%),
           linear-gradient(180deg, var(--indigo-deep), var(--indigo) 60%, var(--indigo-deep));
       }
       .talk-art {
@@ -1192,8 +1193,8 @@
       /* ---------- section transitions ---------- */
       .ground-indigo {
         background:
-          linear-gradient(to bottom, var(--void) 0, rgb(5 8 15 / 0) 8rem, rgb(5 8 15 / 0) calc(100% - 8rem), var(--void) 100%),
-          radial-gradient(ellipse 80% 50% at 85% 6%, rgb(60 72 140 / 0.35), transparent 70%),
+          linear-gradient(to bottom, var(--void) 0, rgb(6 6 9 / 0) 8rem, rgb(6 6 9 / 0) calc(100% - 8rem), var(--void) 100%),
+          radial-gradient(ellipse 80% 50% at 85% 6%, rgb(52 40 100 / 0.2), transparent 70%),
           radial-gradient(ellipse 70% 40% at 0% 96%, rgb(224 180 90 / 0.06), transparent 70%),
           var(--indigo);
       }
@@ -1261,7 +1262,7 @@
 
       /* ---------- uses ---------- */
       .uses li { transition: border-color 0.5s ease, background-color 0.5s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
-      .uses li:hover { border-color: var(--line-strong); background: rgb(5 8 15 / 0.55); transform: translateY(-3px); }
+      .uses li:hover { border-color: var(--line-strong); background: rgb(6 6 9 / 0.55); transform: translateY(-3px); }
       .uses li::before { font-style: italic; }
 
       /* ---------- FAQ ---------- */
@@ -1295,7 +1296,7 @@
       }
       .talk-sigil { color: var(--gold); }
       .talk .wrap { z-index: 1; }
-      .talk h2 { font-size: clamp(3.2rem, 8vw, 6.5rem); line-height: 0.95; margin-bottom: 1.75rem; text-shadow: 0 0 60px rgb(13 18 48 / 0.9); }
+      .talk h2 { font-size: clamp(3.2rem, 8vw, 6.5rem); line-height: 0.95; margin-bottom: 1.75rem; text-shadow: 0 0 60px rgb(8 8 16 / 0.9); }
       .talk .btn-gold { min-height: 3.5rem; padding: 0 2.25rem; font-size: 0.85rem; }
       .btn-gold { position: relative; overflow: hidden; }
       .btn-gold::after {
@@ -1342,8 +1343,8 @@
         </symbol>
         <symbol id="rule-node" viewBox="0 0 88 18">
           <path d="M0 9 H26 L32 3 H56 L62 9 H88" fill="none" stroke="#e0b45a" stroke-width="1" opacity="0.7" />
-          <circle cx="26" cy="9" r="2" fill="#05080f" stroke="#e0b45a" stroke-width="1" />
-          <circle cx="62" cy="9" r="2" fill="#05080f" stroke="#e0b45a" stroke-width="1" />
+          <circle cx="26" cy="9" r="2" fill="#060609" stroke="#e0b45a" stroke-width="1" />
+          <circle cx="62" cy="9" r="2" fill="#060609" stroke="#e0b45a" stroke-width="1" />
           <rect x="40.5" y="9.5" width="7" height="7" transform="rotate(45 44 13)" fill="#f3c97a" />
         </symbol>
         <symbol id="seam-orn" viewBox="0 -2 320 30">
@@ -1352,8 +1353,8 @@
             <path d="M86 0 L96 8 H118" opacity="0.32" /><path d="M234 0 L224 8 H202" opacity="0.32" />
             <circle cx="160" cy="14" r="8" opacity="0.45" />
           </g>
-          <circle cx="112" cy="0" r="1.9" fill="#05080f" stroke="#f3c97a" stroke-width="1" />
-          <circle cx="208" cy="0" r="1.9" fill="#05080f" stroke="#f3c97a" stroke-width="1" />
+          <circle cx="112" cy="0" r="1.9" fill="#060609" stroke="#f3c97a" stroke-width="1" />
+          <circle cx="208" cy="0" r="1.9" fill="#060609" stroke="#f3c97a" stroke-width="1" />
           <rect x="156" y="10" width="8" height="8" transform="rotate(45 160 14)" fill="#f3c97a" />
           <circle cx="160" cy="14" r="1.4" fill="#fff4da" />
         </symbol>
@@ -1365,7 +1366,7 @@
             <path d="M486 0 V96 L462 120 V214 L438 238 H404" opacity="0.26" />
             <path d="M520 168 H498 L478 188 V300" opacity="0.2" />
           </g>
-          <g fill="#05080f" stroke="#e0b45a" stroke-width="1">
+          <g fill="#060609" stroke="#e0b45a" stroke-width="1">
             <circle cx="120" cy="94" r="3" opacity="0.8" />
             <circle cx="262" cy="94" r="3" opacity="0.6" />
             <circle cx="330" cy="156" r="3" opacity="0.7" />
@@ -1661,11 +1662,11 @@
                       <defs>
                         <filter id="fogTex" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
                           <feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="4" seed="11" />
-                          <feColorMatrix values="0 0 0 0 0.27  0 0 0 0 0.33  0 0 0 0 0.62  0 0 0 2.6 -0.92" />
+                          <feColorMatrix values="0 0 0 0 0.17  0 0 0 0 0.16  0 0 0 0 0.24  0 0 0 2.4 -0.92" />
                         </filter>
                         <filter id="fogTex2" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
                           <feTurbulence type="fractalNoise" baseFrequency="0.014 0.02" numOctaves="3" seed="4" />
-                          <feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.46  0 0 0 0 0.74  0 0 0 2.4 -1.05" />
+                          <feColorMatrix values="0 0 0 0 0.25  0 0 0 0 0.23  0 0 0 0 0.32  0 0 0 2.2 -1.05" />
                         </filter>
                       </defs>
                       <rect width="600" height="760" filter="url(#fogTex)" />

@@ -9,8 +9,8 @@
     radial-gradient(46rem 44rem at 76% 6%, rgb(40 72 170 / 0.3), transparent 66%),
     radial-gradient(40rem 28rem at 90% 84%, rgb(224 180 90 / 0.13), transparent 62%),
     radial-gradient(38rem 26rem at 30% 98%, rgb(128 62 158 / 0.2), transparent 64%),
-    radial-gradient(30rem 22rem at 52% 50%, rgb(20 26 58 / 0.6), transparent 70%),
-    #05080f;
+    radial-gradient(30rem 22rem at 52% 50%, rgb(17 16 30 / 0.6), transparent 70%),
+    #060609;
 }
 .arrive-static::before {
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.8;
@@ -59,10 +59,10 @@
 }
 .arrive-intro h1, .arrive-intro h2 {
   font-size: clamp(2.6rem, 5.4vw, 4rem); line-height: 1.02; margin: 0 0 1rem;
-  text-shadow: 0 2px 28px rgb(5 8 15 / 0.95);
+  text-shadow: 0 2px 28px rgb(6 6 9 / 0.95);
 }
 .arrive-intro h2:focus { outline: none; }
-.arrive-intro .lede { max-width: 30rem; margin-bottom: 0; text-shadow: 0 1px 16px rgb(5 8 15 / 0.95); }
+.arrive-intro .lede { max-width: 30rem; margin-bottom: 0; text-shadow: 0 1px 16px rgb(6 6 9 / 0.95); }
 
 .cpanel {
   background: rgb(7 11 22 / 0.7);
@@ -85,7 +85,7 @@
 .cform input, .cform select, .cform textarea {
   display: block; width: 100%; min-height: 3rem; margin: 0; padding: 0.7rem 0.9rem;
   font-family: var(--sans); font-size: 1rem; font-weight: 300; line-height: 1.5;
-  color: #f3e6c8; background-color: rgb(5 8 15 / 0.82);
+  color: #f3e6c8; background-color: rgb(6 6 9 / 0.82);
   border: 1px solid rgb(224 180 90 / 0.6); border-radius: 0.6rem;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -129,7 +129,7 @@
 @media (max-width: 899px) { .portal.is-arrived:not(.is-live) .arrive-crystal { opacity: 0.3; } }
 .portal-vignette {
   position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 52%, rgb(5 8 15 / 0.6) 100%);
+  background: radial-gradient(ellipse at center, transparent 52%, rgb(6 6 9 / 0.6) 100%);
 }
 .portal-flash {
   position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
@@ -149,7 +149,7 @@
   position: absolute; z-index: 3; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   min-height: 2.75rem; border-radius: 999px;
-  border: 1px solid rgb(224 180 90 / 0.6); background: rgb(5 8 15 / 0.6); color: #f3e6c8;
+  border: 1px solid rgb(224 180 90 / 0.6); background: rgb(6 6 9 / 0.6); color: #f3e6c8;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   font-family: var(--sans); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase;
   transition: border-color 0.3s ease, color 0.3s ease;

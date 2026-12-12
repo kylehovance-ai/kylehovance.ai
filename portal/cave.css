@@ -17,14 +17,14 @@ html.cave-open { overflow: hidden; }
 .cave-close {
   position: absolute; top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); z-index: 3;
   width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center;
-  background: rgb(5 8 15 / 0.5); color: var(--cream, #f3e6c8); border: 1px solid var(--line-strong, rgb(224 180 90 / 0.45));
+  background: rgb(6 6 9 / 0.5); color: var(--cream, #f3e6c8); border: 1px solid var(--line-strong, rgb(224 180 90 / 0.45));
   font-size: 1.5rem; line-height: 1; cursor: pointer; opacity: 0.75; transition: opacity 0.3s ease, border-color 0.3s ease;
 }
 .cave-close:hover, .cave-close:focus-visible { opacity: 1; border-color: var(--gold-hot, #f3c97a); }
 .cave-sound {
   position: absolute; top: max(1rem, env(safe-area-inset-top)); right: calc(max(1rem, env(safe-area-inset-right)) + 3.4rem); z-index: 3;
   width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; padding: 0;
-  background: rgb(5 8 15 / 0.5); color: var(--cream, #f3e6c8); border: 1px solid var(--line-strong, rgb(224 180 90 / 0.45));
+  background: rgb(6 6 9 / 0.5); color: var(--cream, #f3e6c8); border: 1px solid var(--line-strong, rgb(224 180 90 / 0.45));
   cursor: pointer; opacity: 0.75; transition: opacity 0.3s ease, border-color 0.3s ease, color 0.3s ease;
 }
 .cave-sound:hover, .cave-sound:focus-visible { opacity: 1; border-color: var(--gold-hot, #f3c97a); }
@@ -79,7 +79,7 @@ html.cave-open { overflow: hidden; }
 }
 .cave-rail button {
   --p: 0; position: relative; width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center;
-  background: rgb(5 8 15 / 0.45); border: 0; color: var(--cream-faint, rgb(243 230 200 / 0.66)); cursor: pointer;
+  background: rgb(6 6 9 / 0.45); border: 0; color: var(--cream-faint, rgb(243 230 200 / 0.66)); cursor: pointer;
   font-family: var(--serif, Georgia, serif); font-style: italic; font-size: 0.98rem;
   transition: color 0.3s ease, background 0.3s ease;
 }
@@ -90,9 +90,9 @@ html.cave-open { overflow: hidden; }
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .cave-rail button.is-past { color: var(--gold, #e0b45a); }
-.cave-rail button.is-here { color: var(--void, #05080f); background: var(--gold-hot, #f3c97a); box-shadow: 0 0 24px -4px rgb(243 201 122 / 0.7); }
+.cave-rail button.is-here { color: var(--void, #060609); background: var(--gold-hot, #f3c97a); box-shadow: 0 0 24px -4px rgb(243 201 122 / 0.7); }
 .cave-rail button:hover { color: var(--cream, #f3e6c8); }
-.cave-rail button.is-here:hover { color: var(--void, #05080f); }
+.cave-rail button.is-here:hover { color: var(--void, #060609); }
 
 /* the way out: the cave lies below as the Map, and the page's own button waits */
 .cave-end {
