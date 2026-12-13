@@ -67,7 +67,7 @@ html.cave-open { overflow: hidden; }
   color: var(--cream, #f3e6c8); font: inherit; font-style: normal; font-family: var(--sans, system-ui, sans-serif); font-size: 0.92rem; cursor: pointer;
 }
 .gate-snd-btn:hover { border-color: var(--gold-hot, #f3c97a); }
-.cave-gate .cave-begin { margin-top: 0.9rem; min-width: 10rem; }
+.cave-gate .cave-begin { margin-top: 0.9rem; min-width: 10rem; justify-content: center; }
 .cave-dlg.is-gate .cave-card { opacity: 0; }
 .cave-dlg.is-gate .cave-rail { opacity: 0.6; }
 
