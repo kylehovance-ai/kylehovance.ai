@@ -24,10 +24,53 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A painted wizard with an owl on his shoulder, holding a small geometric light, in a library under the stars." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@KyleHovance" />
     <meta name="twitter:title" content="Talk to Kyle · Kyle Hovance" />
     <meta name="twitter:description" content="Write to Kyle Hovance. Tell him what you’re working on; he reads every message and replies himself. No cookies, no tracking." />
     <meta name="twitter:image" content="https://kylehovance.ai/og.jpg" />
     <meta name="twitter:image:alt" content="A painted wizard with an owl on his shoulder, holding a small geometric light, in a library under the stars." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "ContactPage",
+            "@id": "https://kylehovance.ai/contact/#webpage",
+            "url": "https://kylehovance.ai/contact/",
+            "name": "Talk to Kyle · Kyle Hovance",
+            "description": "Write to Kyle Hovance. Tell him what you’re working on; he reads every message and replies himself. No cookies, no tracking.",
+            "inLanguage": "en",
+            "isPartOf": {
+              "@id": "https://kylehovance.ai/#website"
+            },
+            "about": {
+              "@id": "https://kylehovance.ai/#org"
+            },
+            "breadcrumb": {
+              "@id": "https://kylehovance.ai/contact/#breadcrumb"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://kylehovance.ai/contact/#breadcrumb",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://kylehovance.ai/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Talk to Kyle",
+                "item": "https://kylehovance.ai/contact/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="preload" href="../fonts/ibarra-real-nova-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="contact.css" />
     <style>
@@ -219,6 +262,7 @@
       .contact noscript p { margin: 1rem 0 0; color: var(--cream); }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { transition-duration: 0.01ms !important; }
+        html { scroll-behavior: auto; }
       }
     </style>
   </head>

@@ -24,6 +24,7 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A painted wizard with an owl on his shoulder, holding a small geometric light, in a library under the stars." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@KyleHovance" />
     <meta name="twitter:title" content="Modern-day magic for your business. Receipts included." />
     <meta name="twitter:description" content="Kyle and The Swarm: one human builder and a team of AI agents. We find the work AI can truly do, build it carefully, and keep it running." />
     <meta name="twitter:image" content="https://kylehovance.ai/og.jpg" />
@@ -45,7 +46,8 @@
             },
             "creator": {
               "@id": "https://kylehovance.ai/#kyle"
-            }
+            },
+            "alternateName": "Kyle Hovance and The Swarm"
           },
           {
             "@type": "Organization",
@@ -53,7 +55,21 @@
             "name": "Vanced",
             "url": "https://kylehovance.ai/",
             "email": "kyle@vancedcorp.com",
-            "logo": "https://kylehovance.ai/icon-512.png"
+            "logo": "https://kylehovance.ai/icon-512.png",
+            "description": "One human builder and a team of AI agents. We find the work AI can truly do, build it carefully, and keep it running.",
+            "founder": {
+              "@id": "https://kylehovance.ai/#kyle"
+            },
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "sales",
+              "email": "kyle@vancedcorp.com",
+              "url": "https://kylehovance.ai/contact/",
+              "availableLanguage": "en"
+            },
+            "hasOfferCatalog": {
+              "@id": "https://kylehovance.ai/#offers"
+            }
           },
           {
             "@type": "Person",
@@ -64,7 +80,10 @@
             "description": "Kyle Hovance is a builder. He has spent his career making software for real businesses.",
             "sameAs": [
               "https://x.com/KyleHovance"
-            ]
+            ],
+            "worksFor": {
+              "@id": "https://kylehovance.ai/#org"
+            }
           },
           {
             "@type": "WebPage",
@@ -77,7 +96,94 @@
             "about": {
               "@id": "https://kylehovance.ai/#kyle"
             },
-            "inLanguage": "en"
+            "inLanguage": "en",
+            "description": "One human builder and a team of AI agents that works through the night. We find the work in your business that AI can truly do, build it carefully, and keep it running.",
+            "primaryImageOfPage": {
+              "@type": "ImageObject",
+              "url": "https://kylehovance.ai/og.jpg",
+              "width": 1200,
+              "height": 630
+            }
+          },
+          {
+            "@type": "OfferCatalog",
+            "@id": "https://kylehovance.ai/#offers",
+            "name": "Four ways to work with us.",
+            "url": "https://kylehovance.ai/#what-we-do",
+            "itemListElement": [
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "@id": "https://kylehovance.ai/#service-map",
+                  "name": "The Map",
+                  "description": "Two weeks to find out what you really have, and where AI really pays.",
+                  "url": "https://kylehovance.ai/#the-map",
+                  "provider": {
+                    "@id": "https://kylehovance.ai/#org"
+                  }
+                },
+                "description": "Fixed price. Fixed length. No obligation to do the next thing.",
+                "url": "https://kylehovance.ai/contact/"
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "@id": "https://kylehovance.ai/#service-night-shift",
+                  "name": "The Night Shift",
+                  "description": "One painful, repeating job, taken off your team’s plate and watched.",
+                  "url": "https://kylehovance.ai/#offer-night",
+                  "provider": {
+                    "@id": "https://kylehovance.ai/#org"
+                  }
+                },
+                "url": "https://kylehovance.ai/contact/"
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "@id": "https://kylehovance.ai/#service-build",
+                  "name": "The Build",
+                  "description": "Custom software, built by our factory, owned by you.",
+                  "url": "https://kylehovance.ai/#offer-build",
+                  "provider": {
+                    "@id": "https://kylehovance.ai/#org"
+                  }
+                },
+                "url": "https://kylehovance.ai/contact/"
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "@id": "https://kylehovance.ai/#service-ask",
+                  "name": "Ask",
+                  "description": "A private assistant that knows your business and nobody else’s.",
+                  "url": "https://kylehovance.ai/#offer-ask",
+                  "provider": {
+                    "@id": "https://kylehovance.ai/#org"
+                  }
+                },
+                "url": "https://kylehovance.ai/contact/"
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "@id": "https://kylehovance.ai/#service-a-la-carte",
+                  "name": "À la carte",
+                  "description": "Not every business needs a big project to start. Most of our work begins with one small, fixed job: a question answered, a risk found, a mess cleared.",
+                  "url": "https://kylehovance.ai/#a-la-carte",
+                  "provider": {
+                    "@id": "https://kylehovance.ai/#org"
+                  }
+                },
+                "description": "Each one has a fixed scope and a fixed price, agreed before we start.",
+                "url": "https://kylehovance.ai/contact/"
+              }
+            ]
           },
           {
             "@type": "FAQPage",
@@ -512,6 +618,10 @@
                     radial-gradient(50% 8px at 50% calc(100% - var(--sy) - 0.5px), rgb(255 244 214 / 0.95), rgb(243 201 122 / 0.3) 45%, transparent);
       }
       .frame.is-live:hover .frame-glint { opacity: 0.85; }
+      /* the step-down (see the portrait script): on a slow machine these go, in this order */
+      .frame.shed-motes .frame-motes, .frame.shed-ripple .frame-ripple, .frame.shed-glint .frame-glint, .frame.shed-glow .frame-trace i + i, .frame.shed-trace .frame-trace { display: none; }
+      .frame.shed-glow .frame-trace { filter: none; }
+      .frame.shed-trace::before, .frame.shed-trace .frame-orn { animation: none; }
       @keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.15); } }
       .portrait-cap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(1.75rem, 5vw, 4rem); align-items: start; margin-top: clamp(1.5rem, 3vw, 2.25rem); }
       .portrait-cap p { margin: 0; color: var(--cream-dim); }
@@ -2556,9 +2666,12 @@
           return;
         }
 
-        var onScreen = true, running = false, last = 0, held = null;
+        var onScreen = true, running = false, last = 0, held = null, drawn = 0, stir = 0;
         function frame(now) {
           if (!running) return;
+          /* left alone, it draws about 30 times a second (a slow turn needs no more); a moving pointer or a drag gets every frame */
+          if (!held && now - stir > 700 && now - drawn < 31) { requestAnimationFrame(frame); return; }
+          drawn = now;
           var dt = Math.min(0.05, (now - last) / 1000); last = now;
           if (!held) vel += (IDLE - vel) * (1 - Math.exp(-dt * 1.4));
           spin += vel * dt;
@@ -2583,6 +2696,7 @@
         /* a mouse anywhere on the page: the crystal leans and turns toward it */
         window.addEventListener("pointermove", function (ev) {
           if (held || ev.pointerType !== "mouse" || !running) return;
+          stir = performance.now();
           var r = host.getBoundingClientRect();
           tx = clamp((ev.clientX - (r.left + r.width / 2)) / (window.innerWidth * 0.42));
           ty = clamp((ev.clientY - (r.top + r.height / 2)) / (window.innerHeight * 0.55));
@@ -2820,7 +2934,19 @@
         var s = d.querySelector("summary"), panel = d.querySelector(".why-panel"), x = d.querySelector(".why-x");
         d.classList.add("js"); x.hidden = false;
         function shut() { if (d.open) { d.open = false; s.focus(); } }
-        d.addEventListener("toggle", function () { if (d.open) panel.focus({ preventScroll: true }); });
+        /* Opened low in the window, a tall panel would hang off the bottom edge, so the page scrolls just enough to show
+           all of it, but never pushes its top under the header (on phones it is a sheet, already in view). */
+        d.addEventListener("toggle", function () {
+          if (!d.open) return;
+          panel.focus({ preventScroll: true });
+          requestAnimationFrame(function () {
+            if (getComputedStyle(panel).position !== "absolute") return;
+            var r = panel.getBoundingClientRect(), head = document.querySelector(".site-head");
+            var top = (head ? head.getBoundingClientRect().bottom : 0) + 12;
+            var by = Math.min(r.bottom + 16 - window.innerHeight, r.top - top);
+            if (by > 0) window.scrollBy({ top: by, behavior: "auto" });
+          });
+        });
         d.addEventListener("keydown", function (e) { if (e.key === "Escape" && d.open) { e.preventDefault(); shut(); } });
         x.addEventListener("click", shut);
         document.addEventListener("click", function (e) { if (d.open && (e.target === d || !d.contains(e.target))) shut(); });
@@ -2890,17 +3016,54 @@
           if (on === seen) return;
           seen = on;
           frame.classList.toggle("is-live", on);
+          if (on) watch();
           if (on && touch) setTimeout(() => idle(() => ripple().then((g) => g && g.drop(0, 0, 0.9, ...(frame.dataset.spark || ".5,.5").split(",").map(Number)))), 700);
         }, { rootMargin: "60px 0px" }).observe(frame);
         frame.addEventListener("pointermove", (ev) => {
           if (ev.pointerType !== "mouse" || (ev.movementX === 0 && ev.movementY === 0)) return;
           const r = frame.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
           layer.style.translate = (-(x / r.width * 2 - 1) * 0.8).toFixed(2) + "% " + (-(y / r.height * 2 - 1) * 0.6).toFixed(2) + "%";
-          glint.style.transform = "translateX(" + Math.round(x) + "px)";
-          motes(x, y, r.width, r.height);
+          if (lite < 3) glint.style.transform = "translateX(" + Math.round(x) + "px)";
+          if (lite < 2) motes(x, y, r.width, r.height);
+          if (lite >= 6) return;
           if (made) made.then((g) => g && g.move(ev.clientX, ev.clientY)); else if (!warm) warm = idle(ripple);
         }, { passive: true });
-        frame.addEventListener("pointerleave", () => { layer.style.translate = ""; });
+        frame.addEventListener("pointerenter", (ev) => { if (ev.pointerType === "mouse") { over = true; watch(); } });
+        frame.addEventListener("pointerleave", () => { over = false; layer.style.translate = ""; });
+        document.addEventListener("visibilitychange", watch);
+
+        /* The step-down. A slow machine (an older laptop's integrated graphics, say) can't keep up with all of this, so
+           while the portrait is on screen we watch the frame times, and if the middle frame of a second runs slower than
+           about 38 a second, the costliest touches go, one at a time and in this order: the ripple drops to half
+           resolution, then the motes go, then the glint, then the hover filament and the seams' glow, then the
+           filament itself, then the ripple. A very slow second sheds two at once. Nothing comes back until
+           the page is reloaded. A machine that keeps up never changes: the watch stops after two smooth seconds under
+           the pointer (two on screen, on touch screens). */
+        const SHED = ["", "", "shed-motes", "shed-glint", "shed-glow", "shed-trace", "shed-ripple"], TOP = SHED.length - 1;
+        let lite = 0, over = false, watching = 0, okOver = 0, okIdle = 0;
+        const shed = (n) => {
+          for (n = Math.min(n, TOP); lite < n; ) { lite++; if (SHED[lite]) frame.classList.add(SHED[lite]); }
+          frame.dataset.lite = lite;
+        };
+        function watch() {
+          if (watching || lite >= TOP || okOver >= 2 || (touch && okIdle >= 2) || !seen || document.hidden) return;
+          let t0 = 0, last = 0, d = [];
+          const step = (now) => {
+            if (!seen || document.hidden) { watching = 0; return; }
+            if (last) d.push(now - last);
+            last = now; t0 = t0 || now;
+            if (now - t0 >= 800 && d.length >= 4) {
+              d.sort((a, b) => a - b);
+              const m = d[d.length >> 1];
+              if (m > 26) { shed(lite + (m > 60 ? 2 : 1)); okOver = okIdle = 0; }
+              else if (over) okOver++; else okIdle++;
+              d = []; t0 = now;
+              if (lite >= TOP || okOver >= 2 || (okIdle >= (touch ? 2 : 8) && !over)) { watching = 0; return; }
+            }
+            watching = requestAnimationFrame(step);
+          };
+          watching = requestAnimationFrame(step);
+        }
 
         /* motes: a short trail of soft gold motes behind the pointer (36 at most, each gone in about a second), on a
            small canvas made on the first move, drawn only while some are alive */
@@ -2971,7 +3134,7 @@
             /* rings are measured in the picture's height, so they stay round on its wide shape */
             const frameOf = () => {
               const lw = layer.offsetWidth, lh = layer.offsetHeight || 1;
-              const w = Math.min(2400, Math.round(lw * Math.min(devicePixelRatio || 1, 2))), h = Math.round(w * lh / lw);
+              const w = Math.min(2400, Math.round(lw * Math.min(devicePixelRatio || 1, 2) * (lite ? 0.5 : 1))), h = Math.round(w * lh / lw);
               if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
               g.viewport(0, 0, w, h); g.uniform1f(uR, lw / lh);
             };
@@ -2981,7 +3144,7 @@
                 const age = born[i] == null ? 9 : (now - born[i]) / 1000;
                 D[i * 4 + 2] = age; if (age < 5.2) live = true;
               }
-              if (!live || !seen || document.querySelector(".portal")) { run = 0; cv.classList.remove("on"); return; }
+              if (!live || !seen || lite >= TOP || document.querySelector(".portal")) { run = 0; cv.classList.remove("on"); return; }
               frameOf();
               g.uniform4fv(uD, D); g.uniform1f(uA, 1);
               g.drawArrays(g.TRIANGLES, 0, 3);
