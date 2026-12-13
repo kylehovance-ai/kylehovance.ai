@@ -1,12 +1,13 @@
-The fonts in this folder are used unmodified (Latin subsets as served by Google Fonts):
+The fonts in this folder are Latin subsets of the originals, trimmed to the weights the site uses (hinting removed);
+the glyph outlines are unchanged. Neither font declares a Reserved Font Name.
 
-  cormorant-garamond-latin.woff2, cormorant-garamond-italic-latin.woff2
-    Cormorant Garamond, Version 4.001
-    Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+  ibarra-real-nova-latin.woff2 (weights 400-500), ibarra-real-nova-italic-latin.woff2 (weight 400)
+    Ibarra Real Nova
+    Copyright 2007 The Ibarra Real Nova Project Authors (https://github.com/googlefonts/ibarrareal)
 
-  outfit-latin.woff2
-    Outfit, Version 1.100
-    Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+  red-hat-text-latin.woff2 (weights 300-500)
+    Red Hat Text
+    Copyright 2024 The Red Hat Project Authors (https://github.com/RedHatOfficial/RedHatFont)
 
 Both are licensed under the SIL Open Font License, Version 1.1, reproduced below.
 This license is also available with a FAQ at: https://openfontlicense.org
