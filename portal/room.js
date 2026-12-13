@@ -27,7 +27,7 @@
    returns { start, step, skip, resize, pointer, pulse, dispose, time, info }. */
 import { QUAD_VS, GUARD, PRE_FS, DOWN_FS, UP_FS, FINISH_FS, formTargets, rng } from "./journey.js";
 import { buildNetwork, PALM } from "./network.js";
-import { FIGURES, REF, GAP } from "./figures.js";
+import { FIGURES, REF, GAP, OWL_EYES } from "./figures.js";
 import { createFlock } from "./flock.js";
 import { createEffects } from "./effects.js";
 export { merlynPointsOf } from "./effects.js";
@@ -40,7 +40,6 @@ const D = 3.2;                            /* the resting eye's distance from Mer
 const NZ = 0.02;                          /* the circuitry rests just in front of him */
 const ZO = 0.1;                           /* Archimedes, on his shoulder, a little nearer */
 const OWL_NECK = [0.33, 0.392];           /* where Archimedes' head turns, on his own plane */
-const OWL_EYES = [[0.3016, 0.3416], [0.3504, 0.3469]];   /* Archimedes' eyes, on the picture (his blink) */
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

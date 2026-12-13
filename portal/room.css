@@ -1,6 +1,6 @@
 /* The room in the portrait (portal/door.js). The dialog, its buttons, the ember and the flash are the portal's own
    (contact/contact.css, loaded with this); this adds the second canvas and the hand-over between the two. */
-.portal.room { background: #05080f; }
+.portal.room { background: #060609; }
 .room-canvas {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%;
   opacity: 0; transition: opacity 0.8s ease;
